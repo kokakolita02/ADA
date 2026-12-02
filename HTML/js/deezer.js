@@ -49,14 +49,14 @@ function deezerJsonp(ruta, parametros = {}) {
         const temporizador = setTimeout(() => {
             if (terminado) return;
             limpiar();
-            reject(new Error('Deezer no respondió a tiempo.'));
+            reject(new Error('El servicio de música no respondió a tiempo.'));
         }, DEEZER_TIMEOUT_MS);
 
         window[callback] = (datos) => {
             if (terminado) return;
             limpiar();
             if (datos && datos.error) {
-                reject(new Error('Deezer: ' + (datos.error.message || 'error desconocido')));
+                reject(new Error('Error del servicio de música: ' + (datos.error.message || 'error desconocido')));
             } else {
                 resolve(datos);
             }
@@ -65,7 +65,7 @@ function deezerJsonp(ruta, parametros = {}) {
         script.onerror = () => {
             if (terminado) return;
             limpiar();
-            reject(new Error('No se pudo conectar con Deezer.'));
+            reject(new Error('No se pudo conectar con el servicio de música.'));
         };
 
         script.src = DEEZER_API + ruta + '?' + query.toString();

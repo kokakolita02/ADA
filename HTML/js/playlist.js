@@ -410,7 +410,7 @@ function renderResultadosModal() {
 
 async function buscarEnModal(texto) {
     const miBusqueda = ++busquedaModalEnCurso;
-    estadoAgregar.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Buscando en Deezer…';
+    estadoAgregar.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Buscando…';
     try {
         let canciones;
         if (texto === "") {
@@ -422,14 +422,14 @@ async function buscarEnModal(texto) {
         if (miBusqueda !== busquedaModalEnCurso) return;
         resultadosModal = canciones;
         estadoAgregar.textContent = texto === ""
-            ? "Canciones seleccionadas por ADA Music. Escribe para buscar en todo Deezer."
-            : (canciones.length ? `${canciones.length} resultados en Deezer.` : "Deezer no encontró canciones para tu búsqueda.");
+            ? "Canciones seleccionadas por ADA Music. Escribe para buscar más canciones."
+            : (canciones.length ? `${canciones.length} resultados.` : "No se encontraron canciones para tu búsqueda.");
         renderResultadosModal();
     } catch (error) {
         if (miBusqueda !== busquedaModalEnCurso) return;
         resultadosModal = [];
         resultadosAgregar.innerHTML = "";
-        estadoAgregar.textContent = "No se pudo conectar con Deezer: " + error.message;
+        estadoAgregar.textContent = "No se pudo realizar la búsqueda: " + error.message;
     }
 }
 
