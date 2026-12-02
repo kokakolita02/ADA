@@ -1,44 +1,97 @@
-
 function appAdaMusic() {
     return {
-        vistaActual: 'inicio', 
+        vistaActual: 'inicio',
+        nombreRegistro: '',
         usuario: '',
         password: '',
-        errorLogin: false,
+        cargando: false,
+        mensajeError: '',
+        mensajeExito: '',
 
-        //  se ejecuta al cargar el index.html
         init() {
-            // Revisa si la URL tiene el parámetro vista login
             const parametros = new URLSearchParams(window.location.search);
-            if (parametros.get('vista') === 'login') {
-                this.vistaActual = 'login';
+            const vista = parametros.get('vista');
+            if (vista === 'login' || vista === 'registro') {
+                this.vistaActual = vista;
             }
         },
 
-        validarLogin() {
-            this.errorLogin = false;
-            
-            fetch('../json/usuarios.json')
-                .then(response => {
-                    if (!response.ok) throw new Error("No se pudo cargar el archivo JSON");
-                    return response.json();
-                })
-                .then(data => {
-                    const usuarioValido = data.usuarios.find(
-                        u => u.username === this.usuario && u.password === this.password
-                    );
+        cambiarVista(nuevaVista) {
+            this.vistaActual = nuevaVista;
+            this.mensajeError = '';
+            this.mensajeExito = '';
+            this.password = '';
+        },
 
-                    if (usuarioValido) {
-                        localStorage.setItem('usuarioLogueado', usuarioValido.username);
-                        window.location.href = "../html/menu.html"; 
-                    } else {
-                        this.errorLogin = true;
-                    }
-                })
-                .catch(error => {
-                    console.error("Error:", error);
-                    alert("Hubo un problema al conectar con el servidor.");
+        async registrarUsuario() {
+            this.mensajeError = '';
+            this.mensajeExito = '';
+            this.cargando = true;
+
+            try {
+                const res = await fetch('/api/registro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        nombre: this.nombreRegistro,
+                        usuario: this.usuario,
+                        password: this.password
+                    })
                 });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    this.mensajeError = data.mensaje || 'Error al registrar usuario.';
+                    return;
+                }
+
+                this.mensajeExito = data.mensaje;
+                this.password = '';
+                setTimeout(() => {
+                    this.vistaActual = 'login';
+                    this.mensajeExito = 'Cuenta creada. Inicia sesión con tus credenciales.';
+                }, 1200);
+            } catch (error) {
+                this.mensajeError = 'No se pudo conectar con la API.';
+            } finally {
+                this.cargando = false;
+            }
+        },
+
+        async validarLogin() {
+            this.mensajeError = '';
+            this.mensajeExito = '';
+            this.cargando = true;
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        usuario: this.usuario,
+                        password: this.password
+                    })
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    this.mensajeError = data.mensaje || 'Credenciales incorrectas.';
+                    return;
+                }
+
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('usuarioLogueado', data.usuario.usuario);
+                localStorage.setItem('nombreUsuario', data.usuario.nombre);
+                this.mensajeExito = 'Acceso concedido. Redirigiendo...';
+
+                setTimeout(() => {
+                    window.location.href = "../html/menu.html";
+                }, 600);
+            } catch (error) {
+                this.mensajeError = 'Hubo un problema al conectar con el servidor.';
+            } finally {
+                this.cargando = false;
+            }
         }
-    }
+    };
 }
