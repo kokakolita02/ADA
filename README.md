@@ -201,7 +201,13 @@ cd api && npm ci --omit=dev     # solo si cambió package.json
 pm2 restart ada-api
 ```
 
-Los cambios en `HTML/` se ven de inmediato porque Nginx sirve directamente el repositorio.
+Los cambios en `HTML/` se ven de inmediato porque Nginx sirve directamente el repositorio. Nginx envía `Cache-Control: no-cache` para `.html`, `.js` y `.css`, así el navegador siempre revisa si hay una versión nueva. Además, las páginas cargan los JS y CSS con `?v=AAAAMMDD`; al cambiar esos archivos conviene subir ese número para que los navegadores que ya tenían una copia en caché la descarguen de nuevo.
+
+Si cambia `deploy/nginx-ada.conf`, hay que volver a copiarlo:
+
+```bash
+sudo cp ~/ADA/deploy/nginx-ada.conf /etc/nginx/sites-available/ada && sudo nginx -t && sudo systemctl reload nginx
+```
 
 ### Administrar la API con PM2
 
