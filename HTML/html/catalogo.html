@@ -298,7 +298,7 @@
                                                         <template x-for="p in playlists" :key="p._id">
                                                             <li>
                                                                 <button type="button" class="dropdown-item d-flex justify-content-between align-items-center gap-3"
-                                                                        :disabled="p.guardando" @click="alternarEnPlaylist(p, c)">
+                                                                        :disabled="p.guardando === true" @click="alternarEnPlaylist(p, c)">
                                                                     <span class="text-truncate" x-text="p.nombre"></span>
                                                                     <i class="fa" :class="estaEnPlaylist(p, c) ? 'fa-check text-success' : 'fa-plus opacity-50'" aria-hidden="true"></i>
                                                                 </button>
