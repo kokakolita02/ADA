@@ -230,9 +230,9 @@ Abrir http://54.221.86.111, registrarse, iniciar sesión, crear una playlist, ag
 | 1 | Registro, login válido y login con clave incorrecta desde la interfaz | ✅ mensajes de éxito y error correctos |
 | 2 | `/api/perfil`, `/api/playlists`, `/api/playlists/favoritos` sin token | ✅ 401 "Acceso denegado. Token no proporcionado." |
 | 3 | Token inválido (`Bearer abc.def.ghi`) | ✅ 401 "Token inválido o expirado." |
-| 3 | Token vencido | ⏳ pendiente de ejecutar |
-| 4 | Segundo usuario no ve las playlists del primero (interfaz) | ✅ cada usuario ve solo sus playlists |
-| 4 | PUT/DELETE sobre una playlist de otro usuario | ⏳ pendiente de ejecutar (esperado: 404) |
+| 3 | Token vencido (firmado con `expiresIn: '1s'`) | ✅ 401 |
+| 4 | Segundo usuario no ve las playlists del primero | ✅ B solo ve su playlist "Favoritos" |
+| 4 | PUT/DELETE sobre una playlist de otro usuario | ✅ 404 en ambos; la playlist de A no se modifica |
 | 5 | Persistencia tras `pm2 restart ada-api` | ✅ las playlists y favoritos se mantienen |
 | 6 | Flujo completo desde la URL pública | ✅ registro, login, playlists y favoritos funcionando a través de Nginx |
 | — | Vista interna sin sesión (`/html/playlist.html`) | ✅ redirige al login |
