@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi primer componente Alpine</title>
+  <script defer
+          src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+</head>
+<body>
+  <div x-data="{ cantidad: 0 }">
+    <h1>Contador</h1>
+    <p>Cantidad: <span x-text="cantidad"></span></p>
+    <button type="button" @click="cantidad++">Sumar</button>
+    <button type="button" @click="cantidad = 0">Reiniciar</button>
+  </div>
+</body>
+</html>

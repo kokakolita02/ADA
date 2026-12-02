@@ -5,33 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ADA MUSIC</title>
 
-    <!-- Enlace Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    
-    <!-- Estilos personalizados -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <link href="../css/menu.css" rel="stylesheet">
-    
     <link href="../css/index.css" rel="stylesheet">
-
-    <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 
 <body class="bg-body-tertiary" x-data="appAdaMusic()">
 
-  
+    <!-- VISTA 1: INICIO -->
     <template x-if="vistaActual === 'inicio'">
         <main>
             <div class="container py-4">
-                <header class="d-flex justify-content-center pb-3 mb-4 border-bottom">
-                    <a href="#" @click.prevent="vistaActual = 'inicio'" class="text-decoration-none">
+                <header class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+                    <a href="#" @click.prevent="cambiarVista('inicio')" class="text-decoration-none">
                         <img src="../image/logochico2.png" alt="ADA MUSIC" height="40">
                     </a>
+                    <div class="d-flex gap-2">
+                        <button @click="cambiarVista('login')" class="btn btn-outline-primary btn-sm">Iniciar sesión</button>
+                        <button @click="cambiarVista('registro')" class="btn btn-primary btn-sm">Registrarse</button>
+                    </div>
                 </header>
 
                 <div class="container my-5">
                     <div class="text-center py-4 px-3 rounded-4 shadow-sm card-presentacion">
-                        <h4 class="fw-bold mb-3 text-ada-dark">Desarrollo y despliegue de un sitio web estático en AWS</h4>
+                        <h4 class="fw-bold mb-3 text-ada-dark">Aplicación Full Stack con Alpine.js, Express, MongoDB y JWT</h4>
                         <p class="fs-5 mb-2 text-ada-purple">Nicolás Inostroza, Daniel Ramos y Jeremias Salcedo</p>
                         <span class="badge rounded-pill mt-2 bg-ada-badge badge-seccion">Sección 1</span>
                     </div>
@@ -40,11 +38,16 @@
                 <div class="p-5 mb-4 text-white rounded-3 text-center hero-section">
                     <div class="container-fluid py-5">
                         <h1 class="display-5 fw-bold">Bienvenidos a ADA MUSIC</h1>
-                        <p class="col-md-8 mx-auto fs-4">ADA MUSIC es una plataforma web donde podrás escuchar y organizar tu música de una forma sencilla.</p>
+                        <p class="col-md-8 mx-auto fs-4">Escucha y organiza tus playlists personales con sincronización en la nube.</p>
                         
-                        <button @click="vistaActual = 'login'" class="btn btn-ada-primary btn-lg mt-3">
-                            Iniciar sesión
-                        </button>
+                        <div class="d-flex justify-content-center gap-3 mt-4 flex-wrap">
+                            <button @click="cambiarVista('login')" class="btn btn-ada-primary btn-lg">
+                                Iniciar sesión
+                            </button>
+                            <button @click="cambiarVista('registro')" class="btn btn-outline-light btn-lg">
+                                Crear cuenta
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -55,50 +58,104 @@
         </main>
     </template>
 
-   
+    <!-- VISTA 2: INICIO DE SESIÓN -->
     <template x-if="vistaActual === 'login'">
         <div class="text-center d-flex flex-column min-vh-100">
             <main class="form-signin w-100 m-auto mt-5 login-container">
                 <form @submit.prevent="validarLogin">
                     <h1 class="h3 mb-3 fw-normal text-light">
-                        <a href="#" @click.prevent="vistaActual = 'inicio'">
+                        <a href="#" @click.prevent="cambiarVista('inicio')">
                             <img src="../image/logo2.png" alt="ADA MUSIC" width="250">
                         </a>
                     </h1>
                     <h3 class="mb-4 text-secondary">Inicio de sesión</h3>
 
                     <div class="form-floating mb-3">
-                        <input type="text" class="form-control" id="floatingInput" placeholder="Usuario" x-model="usuario" required>
-                        <label for="floatingInput">Usuario</label>
+                        <input type="text" class="form-control" id="loginUser" placeholder="Usuario" x-model="usuario" :disabled="cargando" required>
+                        <label for="loginUser">Usuario</label>
                     </div>
 
                     <div class="form-floating mb-3">
-                        <input type="password" class="form-control" id="floatingPassword" placeholder="Contraseña" x-model="password" required>
-                        <label for="floatingPassword">Contraseña</label>
+                        <input type="password" class="form-control" id="loginPass" placeholder="Contraseña" x-model="password" :disabled="cargando" required>
+                        <label for="loginPass">Contraseña</label>
                     </div>
 
-                    <button class="btn btn-primary w-100 py-2 mb-2" type="submit">Entrar</button>
-                    <button type="button" @click="vistaActual = 'inicio'" class="btn btn-outline-secondary w-100 py-2">Volver al inicio</button>
+                    <button class="btn btn-primary w-100 py-2 mb-2" type="submit" :disabled="cargando">
+                        <span x-show="!cargando">Entrar</span>
+                        <span x-show="cargando">Verificando...</span>
+                    </button>
+                    <button type="button" @click="cambiarVista('registro')" class="btn btn-outline-primary w-100 py-2 mb-2" :disabled="cargando">
+                        ¿No tienes cuenta? Regístrate
+                    </button>
+                    <button type="button" @click="cambiarVista('inicio')" class="btn btn-outline-secondary w-100 py-2" :disabled="cargando">
+                        Volver al inicio
+                    </button>
 
-                    <div x-show="errorLogin" class="alert alert-danger mt-3" role="alert" x-transition>
-                        Credenciales incorrectas
-                    </div>
+                    <div x-show="mensajeError" class="alert alert-danger mt-3" role="alert" x-text="mensajeError" x-transition></div>
+                    <div x-show="mensajeExito" class="alert alert-success mt-3" role="alert" x-text="mensajeExito" x-transition></div>
                 </form>
             </main>
 
             <footer class="mt-auto py-3 border-top bg-light">
-                <div class="container d-flex flex-wrap justify-content-between align-items-center">
-                    <div class="col-md-4 d-flex align-items-center">
-                        <span class="mb-3 mb-md-0 text-body-secondary">© 2026 ADA MUSIC</span>
-                    </div>
+                <div class="container text-center">
+                    <span class="text-body-secondary">© 2026 ADA MUSIC</span>
                 </div>
             </footer>
         </div>
     </template>
 
-    <!-- Lógica de la aplicación -->
+    <!-- VISTA 3: REGISTRO DE USUARIO -->
+    <template x-if="vistaActual === 'registro'">
+        <div class="text-center d-flex flex-column min-vh-100">
+            <main class="form-signin w-100 m-auto mt-5 login-container">
+                <form @submit.prevent="registrarUsuario">
+                    <h1 class="h3 mb-3 fw-normal text-light">
+                        <a href="#" @click.prevent="cambiarVista('inicio')">
+                            <img src="../image/logo2.png" alt="ADA MUSIC" width="250">
+                        </a>
+                    </h1>
+                    <h3 class="mb-4 text-secondary">Crear cuenta</h3>
+
+                    <div class="form-floating mb-3">
+                        <input type="text" class="form-control" id="regNombre" placeholder="Nombre completo" x-model="nombreRegistro" :disabled="cargando" required>
+                        <label for="regNombre">Nombre</label>
+                    </div>
+
+                    <div class="form-floating mb-3">
+                        <input type="text" class="form-control" id="regUser" placeholder="Usuario" x-model="usuario" :disabled="cargando" required>
+                        <label for="regUser">Usuario</label>
+                    </div>
+
+                    <div class="form-floating mb-3">
+                        <input type="password" class="form-control" id="regPass" placeholder="Contraseña" x-model="password" :disabled="cargando" required>
+                        <label for="regPass">Contraseña (mín. 4 caracteres)</label>
+                    </div>
+
+                    <button class="btn btn-success w-100 py-2 mb-2" type="submit" :disabled="cargando">
+                        <span x-show="!cargando">Registrarme</span>
+                        <span x-show="cargando">Creando cuenta...</span>
+                    </button>
+                    <button type="button" @click="cambiarVista('login')" class="btn btn-outline-primary w-100 py-2 mb-2" :disabled="cargando">
+                        Ya tengo cuenta
+                    </button>
+                    <button type="button" @click="cambiarVista('inicio')" class="btn btn-outline-secondary w-100 py-2" :disabled="cargando">
+                        Volver al inicio
+                    </button>
+
+                    <div x-show="mensajeError" class="alert alert-danger mt-3" role="alert" x-text="mensajeError" x-transition></div>
+                    <div x-show="mensajeExito" class="alert alert-success mt-3" role="alert" x-text="mensajeExito" x-transition></div>
+                </form>
+            </main>
+
+            <footer class="mt-auto py-3 border-top bg-light">
+                <div class="container text-center">
+                    <span class="text-body-secondary">© 2026 ADA MUSIC</span>
+                </div>
+            </footer>
+        </div>
+    </template>
+
     <script src="../js/app.js"></script>
-    <!-- Script Bootstrap -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
