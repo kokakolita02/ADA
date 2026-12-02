@@ -14,6 +14,9 @@ function appAdaMusic() {
             if (vista === 'login' || vista === 'registro') {
                 this.vistaActual = vista;
             }
+            if (parametros.get('sesion') === 'expirada') {
+                this.mensajeError = 'Tu sesión expiró o no es válida. Inicia sesión nuevamente.';
+            }
         },
 
         cambiarVista(nuevaVista) {
