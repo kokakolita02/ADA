@@ -19,6 +19,11 @@ function cerrarSesion(motivo) {
 // Si la API responde 401 (sin token, inválido o vencido) se cierra la sesión.
 async function apiFetch(ruta, opciones = {}) {
     const token = obtenerToken();
+    // Sin token no hay sesión: se va al login sin llamar a la API
+    if (!token) {
+        cerrarSesion();
+        throw new Error('Debes iniciar sesión.');
+    }
     const headers = { ...(opciones.headers || {}) };
     const config = { ...opciones, headers };
 
@@ -26,9 +31,7 @@ async function apiFetch(ruta, opciones = {}) {
         headers['Content-Type'] = 'application/json';
         config.body = JSON.stringify(opciones.body);
     }
-    if (token) {
-        headers['Authorization'] = 'Bearer ' + token;
-    }
+    headers['Authorization'] = 'Bearer ' + token;
 
     const res = await fetch(API_BASE + ruta, config);
 
