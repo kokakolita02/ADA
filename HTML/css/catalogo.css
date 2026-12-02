@@ -202,3 +202,62 @@ body {
 @media (max-width: 575.98px) {
     .mini-opcional { display: none !important; }
 }
+
+/* ---------- Catálogo con Deezer ---------- */
+
+/* Tarjeta de la canción que está sonando */
+.playlist-card-dark.tarjeta-sonando {
+    border-color: #c77dd0;
+    box-shadow: 0 0 0 2px #c77dd0;
+}
+
+/* Álbum en la tarjeta: se corta si es muy largo */
+.badge-album {
+    max-width: 45%;
+}
+
+/* La tarjeta con el menú de playlists abierto queda sobre las demás */
+.playlist-card-dark:has(.dropdown-menu.show) {
+    position: relative;
+    z-index: 5;
+}
+
+.menu-playlists {
+    background-color: #2b1b54;
+    border: 1px solid #5a3c9e;
+    max-height: 260px;
+    max-width: 260px;
+    overflow-y: auto;
+}
+
+.menu-playlists .dropdown-item:hover,
+.menu-playlists .dropdown-item:focus {
+    background-color: #47307f;
+}
+
+.menu-playlists .dropdown-header,
+.menu-playlists .dropdown-item-text {
+    color: #bda6df;
+}
+
+/* Selector de géneros con la paleta del sitio */
+.selector-genero {
+    background-color: #2b1b54;
+    border-color: #5a3c9e;
+    color: #ffffff;
+    min-width: 200px;
+}
+
+.selector-genero:focus {
+    border-color: #c77dd0;
+    box-shadow: 0 0 0 0.2rem rgba(199, 125, 208, 0.25);
+}
+
+/* Aviso al agregar o quitar de una playlist */
+.aviso-flotante {
+    position: fixed;
+    right: 16px;
+    bottom: 96px;
+    z-index: 1080;
+    max-width: min(360px, calc(100vw - 32px));
+}

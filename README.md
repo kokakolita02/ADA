@@ -9,17 +9,17 @@
 | Elastic IP | `54.221.86.111` |
 | Repositorio | https://github.com/kokakolita02/ADA |
 
-ADA MUSIC permite registrarse, iniciar sesión, explorar un catálogo de canciones, reproducirlas, marcarlas como favoritas y armar playlists personales. En la Tarea 3 las playlists y los favoritos dejaron de guardarse en el navegador y ahora se guardan en MongoDB a través de una API Express protegida con JWT.
+ADA MUSIC permite registrarse, iniciar sesión, explorar un catálogo de canciones, reproducirlas, marcarlas como favoritas y armar playlists personales. En la Tarea 3 las playlists y los favoritos dejaron de guardarse en el navegador y ahora se guardan en MongoDB a través de una API Express protegida con JWT. El catálogo musical viene de la **API pública de Deezer**: búsqueda en tiempo real, éxitos por género y la sección "Canciones seleccionadas por ADA Music", todo con fragmentos de 30 segundos.
 
 ## Arquitectura
 
 ```
 Navegador (HTML + Bootstrap + Alpine.js + fetch)
-        │  http://54.221.86.111
-        ▼
-Nginx (puerto 80, público)
-   ├── /html, /css, /js, /image, /music, /json  →  archivos estáticos de /home/ubuntu/ADA/HTML
-   └── /api/*                                   →  proxy a http://127.0.0.1:3000
+   │  http://54.221.86.111                     │  JSONP (<script>)
+   ▼                                           ▼
+Nginx (puerto 80, público)              api.deezer.com  →  catálogo, portadas y previews MP3 (dzcdn.net)
+   ├── /html, /css, /js, /image  →  archivos estáticos de /home/ubuntu/ADA/HTML
+   └── /api/*                    →  proxy a http://127.0.0.1:3000
                                                         │
                                                         ▼
                                           Express (api/server.js), administrado por PM2
@@ -48,18 +48,19 @@ ADA/
     │   ├── api.js         apiFetch(): agrega Authorization: Bearer <token> y maneja los 401
     │   ├── app.js         Alpine.js para registro e inicio de sesión
     │   ├── navbar.js      Exige sesión y valida el token con /api/perfil
-    │   ├── playlist.js    CRUD de playlists contra /api/playlists
-    │   ├── reproductor.js Reproductor y favoritos contra /api/playlists/favoritos
-    │   ├── explorador.js  Catálogo con buscador (Alpine.js)
-    │   └── catalogo.js    Lista de canciones usada por el reproductor y las playlists
-    ├── json/canciones.json Catálogo de 15 canciones
-    ├── css/  image/  music/
+    │   ├── deezer.js      Conexión con Deezer por JSONP, selección de ADA y objeto canción
+    │   ├── explorador.js  Catálogo (Alpine.js): selección de ADA, búsqueda, géneros y "agregar a playlist"
+    │   ├── reproductor.js Reproductor con cola, favoritos e historial contra la API
+    │   └── playlist.js    CRUD de playlists contra /api/playlists y búsqueda en Deezer para agregar
+    ├── css/  image/
 ```
 
 ## Vistas
 
 - **Inicio / Iniciar sesión / Registrarse** (`index.html`): Alpine.js cambia entre las tres sin recargar. Muestra estados de carga, éxito y error.
-- **Menú principal** (`menu.html`), **Catálogo** con buscador y reproductor (`catalogo.html`), **Reproductor** (`reproductor.html`), **Playlists** (`playlist.html`) e **Historial** (`historial.html`).
+- **Menú principal** (`menu.html`).
+- **Catálogo** (`catalogo.html`): sección "Canciones seleccionadas por ADA Music", buscador en tiempo real sobre Deezer, éxitos por género, reproductor flotante con mini barra y botón para agregar o quitar cada canción de cualquier playlist.
+- **Reproductor** (`reproductor.html`), **Playlists** (`playlist.html`, con búsqueda en Deezer para agregar canciones) e **Historial** (`historial.html`, desde MongoDB).
 - Todas las vistas internas exigen sesión: sin token se redirige al login, y si la API responde 401 (token vencido o inválido) se borra la sesión y se muestra "Tu sesión expiró".
 - El diseño usa Bootstrap y se adapta a pantallas pequeñas.
 
@@ -82,6 +83,12 @@ ADA/
 | PUT | `/api/playlists/:id` | Modifica nombre, descripción o canciones de una playlist propia |
 | DELETE | `/api/playlists/:id` | Elimina una playlist propia |
 | GET | `/api/playlists/favoritos` | Playlist de favoritos del usuario (se crea si no existe) |
+| GET | `/api/historial?limite=50` | Últimas canciones escuchadas (la más reciente primero, máximo 100) |
+| POST | `/api/historial` | Registra una reproducción `{ cancion }`; si ya estaba, actualiza fecha y contador |
+| DELETE | `/api/historial/:cancionId` | Quita una canción del historial |
+| DELETE | `/api/historial` | Borra todo el historial del usuario |
+
+Las canciones que llegan a `POST/PUT /api/playlists` y `POST /api/historial` se validan en el servidor: ID de Deezer entero positivo, título y artista obligatorios, URLs solo `https://`, máximo 300 canciones por playlist y sin repetidas. Se descarta cualquier campo extra.
 
 Si el token falta, es inválido o venció, todas responden **401**. La autorización se comprueba en el servidor: las consultas filtran siempre por `usuarioId` = id del token, por lo que una playlist de otro usuario responde **404** ("no encontrada o no tienes permiso") y nunca se devuelve ni se modifica.
 
@@ -105,9 +112,46 @@ Si el token falta, es inválido o venció, todas responden **401**. La autorizac
 | `usuarioId` | ObjectId | referencia al dueño (`usuarios._id`) |
 | `nombre` | String | mínimo 3 caracteres, único por usuario |
 | `descripcion` | String | |
-| `canciones` | [Number] | índices del catálogo |
+| `canciones` | [Canción] | objetos de canción de Deezer (ver abajo) |
 | `tipo` | String | `normal` o `favoritos` (una de favoritos por usuario) |
 | `creadaEn` | Date | |
+
+**`historial`** (una entrada por usuario y canción; índice único `{ usuarioId, cancion.id }`)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `_id` | ObjectId | |
+| `usuarioId` | ObjectId | dueño (`usuarios._id`) |
+| `cancion` | Canción | objeto de canción de Deezer |
+| `reproducciones` | Number | cuántas veces se escuchó |
+| `reproducidaEn` | Date | última reproducción |
+
+## Integración con Deezer
+
+**CORS:** `api.deezer.com` no envía cabeceras CORS, por lo que `fetch()` desde el navegador queda bloqueado. `HTML/js/deezer.js` usa **JSONP**: agrega un `<script src="https://api.deezer.com/...?output=jsonp&callback=adaDeezer_N">` y Deezer responde llamando a esa función. Cada llamada tiene un límite de 10 segundos y limpia el `<script>` y la función global al terminar. Los MP3 de los previews se reproducen con `<audio>`, que no necesita CORS.
+
+**Endpoints usados:** `/track/{id}` (selección de ADA y renovación de previews), `/search?q=` (buscador), `/chart/{genero}/tracks` (éxitos, `0` = todos) y `/genre` (lista de géneros).
+
+**Canciones seleccionadas por ADA Music:** son las 15 canciones del catálogo original. Ya no hay MP3 ni datos locales: `SELECCION_ADA` en `deezer.js` guarda sus IDs de Deezer, verificados uno por uno, y al abrir el catálogo se piden a `/track/{id}`. Así tienen exactamente la misma estructura que cualquier otro resultado. "Fuji" se usa en su versión en vivo (MTV Unplugged), porque la de estudio no está en Deezer.
+
+**Objeto canción** (el mismo en el catálogo, el reproductor, las playlists, favoritos y el historial):
+
+```js
+{
+  id: 889550902,                 // ID de Deezer: identifica la canción en toda la app
+  titulo: "Bichiyal",
+  artista: "Bad Bunny",
+  album: "YHLQMDLG",
+  portada: "https://cdn-images.dzcdn.net/.../250x250-....jpg",   // cover_medium
+  portadaGrande: "https://cdn-images.dzcdn.net/.../500x500-....jpg", // cover_big
+  preview: "https://cdnt-preview.dzcdn.net/....mp3?hdnea=exp=..."   // MP3 de 30 s
+}
+```
+
+- Se compara siempre por `id`, nunca por posición, así que agregar, quitar, marcar favorito o evitar duplicados funciona igual venga de donde venga la canción.
+- El enlace `preview` de Deezer **vence a los ~15 minutos** (`exp=` en la URL). Se guarda igual, pero antes de reproducir `asegurarPreview()` revisa si está vencido y, si lo está, pide uno nuevo a `/track/{id}`. Si el audio falla mientras suena, se renueva y se reintenta una vez.
+- Las playlists antiguas que guardaban índices del catálogo local (0–14) se convierten automáticamente al iniciar la API (`migrarPlaylistsAntiguas`), y el frontend completa con Deezer la portada que les falta.
+- El historial se registra cuando la canción realmente empieza a sonar (evento `playing`), una sola vez por cada carga, y el servidor mantiene una entrada por canción.
 
 ## Flujo de JWT
 
@@ -157,7 +201,13 @@ cd api && npm ci --omit=dev     # solo si cambió package.json
 pm2 restart ada-api
 ```
 
-Los cambios en `HTML/` se ven de inmediato porque Nginx sirve directamente el repositorio.
+Los cambios en `HTML/` se ven de inmediato porque Nginx sirve directamente el repositorio. Nginx envía `Cache-Control: no-cache` para `.html`, `.js` y `.css`, así el navegador siempre revisa si hay una versión nueva. Además, las páginas cargan los JS y CSS con `?v=AAAAMMDD`; al cambiar esos archivos conviene subir ese número para que los navegadores que ya tenían una copia en caché la descarguen de nuevo.
+
+Si cambia `deploy/nginx-ada.conf`, hay que volver a copiarlo:
+
+```bash
+sudo cp ~/ADA/deploy/nginx-ada.conf /etc/nginx/sites-available/ada && sudo nginx -t && sudo systemctl reload nginx
+```
 
 ### Administrar la API con PM2
 
@@ -240,17 +290,19 @@ Abrir http://54.221.86.111, registrarse, iniciar sesión, crear una playlist, ag
 
 ## Tecnologías
 
-HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, Node.js, Express 5, Mongoose, MongoDB, bcryptjs, jsonwebtoken, dotenv, Nginx, PM2, AWS EC2. Se usaron Gemini, ChatGPT y Claude para generar los logos del servicio ficticio y como apoyo de aprendizaje; el código se escribió en VS Code.
+HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, API pública de Deezer (JSONP), Node.js, Express 5, Mongoose, MongoDB, bcryptjs, jsonwebtoken, dotenv, Nginx, PM2, AWS EC2. Se usaron Gemini, ChatGPT y Claude para generar los logos del servicio ficticio y como apoyo de aprendizaje; el código se escribió en VS Code.
 
 ## Historial de entregas
 
 - **Tarea 1:** sitio estático con Bootstrap desplegado en AWS con Nginx.
 - **Tarea 2:** Alpine.js, catálogo cargado con `fetch` desde `canciones.json`, buscador, formulario de sugerencias y datos en `localStorage`.
 - **Tarea 3:** API Express + MongoDB, registro e inicio de sesión con contraseñas hasheadas, JWT en todas las rutas internas, playlists y favoritos persistentes por usuario, despliegue con Nginx y PM2.
+- **Integración con Deezer:** catálogo desde la API de Deezer (búsqueda, éxitos por género y "Canciones seleccionadas por ADA Music"), objeto de canción único para playlists, favoritos e historial, e historial persistente en MongoDB.
 
 ## Limitaciones conocidas
 
-- El historial de reproducción y las sugerencias de canciones siguen guardándose en `localStorage` (solo en ese navegador).
-- El catálogo está en `canciones.json` y también en `catalogo.js`; si se agrega una canción hay que agregarla en ambos.
+- Deezer solo entrega fragmentos de 30 segundos (`preview`), no canciones completas.
+- Si Deezer no responde, el catálogo muestra un error con botón "Reintentar"; las playlists y el historial se siguen viendo porque guardan título, artista y portada.
+- Las sugerencias de canciones siguen guardándose en `localStorage` (solo en ese navegador).
 - El sitio se sirve por HTTP (sin certificado TLS).
-- Se necesita Internet para cargar Bootstrap, Font Awesome y Alpine.js desde CDN.
+- Se necesita Internet para cargar Bootstrap, Font Awesome, Alpine.js y la API de Deezer.

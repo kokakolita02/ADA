@@ -13,11 +13,14 @@ if (!JWT_SECRET || !process.env.MONGO_URI) {
   process.exit(1);
 }
 
-app.use(express.json());
+app.use(express.json({ limit: '512kb' }));
 
 // 1. Conexión a MongoDB
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('Conectado a MongoDB correctamente'))
+  .then(async () => {
+    console.log('Conectado a MongoDB correctamente');
+    await migrarPlaylistsAntiguas(Playlist);
+  })
   .catch(err => console.error('Error conectando a MongoDB:', err));
 
 // 2. Esquemas y Modelos
@@ -28,23 +31,128 @@ const usuarioSchema = new mongoose.Schema({
   creadoEn: { type: Date, default: Date.now }
 });
 
+// Canción de Deezer: el mismo objeto que usa el frontend (HTML/js/deezer.js)
+const cancionSchema = new mongoose.Schema({
+  id: { type: Number, required: true },          // ID de la canción en Deezer
+  titulo: { type: String, required: true },
+  artista: { type: String, required: true },
+  album: { type: String, default: '' },
+  portada: { type: String, default: '' },        // cover_medium
+  portadaGrande: { type: String, default: '' },  // cover_big
+  preview: { type: String, default: '' }         // MP3 de 30 s (el enlace vence; el frontend lo renueva)
+}, { _id: false });
+
 const playlistSchema = new mongoose.Schema({
   usuarioId: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', required: true },
   nombre: { type: String, required: true, trim: true },
   descripcion: { type: String, default: '', trim: true },
-  canciones: { type: [Number], default: [] },
+  canciones: { type: [cancionSchema], default: [] },
   // 'favoritos' marca la playlist de favoritos del usuario (una por usuario)
   tipo: { type: String, enum: ['normal', 'favoritos'], default: 'normal' },
   creadaEn: { type: Date, default: Date.now }
 });
 
-// Las canciones son índices del catálogo: enteros mayores o iguales a 0
-function cancionesValidas(canciones) {
-  return Array.isArray(canciones) && canciones.every((c) => Number.isInteger(c) && c >= 0);
+// Una entrada por usuario y canción: al volver a escucharla se actualiza la fecha
+const historialSchema = new mongoose.Schema({
+  usuarioId: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', required: true },
+  cancion: { type: cancionSchema, required: true },
+  reproducciones: { type: Number, min: 1 },
+  reproducidaEn: { type: Date, required: true }
+});
+historialSchema.index({ usuarioId: 1, 'cancion.id': 1 }, { unique: true });
+historialSchema.index({ usuarioId: 1, reproducidaEn: -1 });
+
+// Validación de canciones recibidas desde el navegador: solo se guardan los campos conocidos
+const MAX_CANCIONES = 300;
+const URL_SEGURA = /^https:\/\/[^\s"'<>]+$/;
+
+function textoLimpio(valor, maximo) {
+  return typeof valor === 'string' ? valor.trim().slice(0, maximo) : '';
+}
+
+function urlLimpia(valor) {
+  return typeof valor === 'string' && valor.length <= 600 && URL_SEGURA.test(valor) ? valor : '';
+}
+
+function limpiarCancion(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const id = Number(c.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const titulo = textoLimpio(c.titulo, 200);
+  const artista = textoLimpio(c.artista, 200);
+  if (!titulo || !artista) return null;
+  return {
+    id,
+    titulo,
+    artista,
+    album: textoLimpio(c.album, 200),
+    portada: urlLimpia(c.portada),
+    portadaGrande: urlLimpia(c.portadaGrande),
+    preview: urlLimpia(c.preview)
+  };
+}
+
+// Devuelve la lista validada y sin canciones repetidas, o null si algo no es válido
+function limpiarCanciones(lista) {
+  if (!Array.isArray(lista) || lista.length > MAX_CANCIONES) return null;
+  const vistas = new Set();
+  const limpias = [];
+  for (const c of lista) {
+    const limpia = limpiarCancion(c);
+    if (!limpia) return null;
+    if (!vistas.has(limpia.id)) {
+      vistas.add(limpia.id);
+      limpias.push(limpia);
+    }
+  }
+  return limpias;
 }
 
 const Usuario = mongoose.model('Usuario', usuarioSchema);
 const Playlist = mongoose.model('Playlist', playlistSchema);
+const Historial = mongoose.model('Historial', historialSchema, 'historial');
+
+// Antes de Deezer las playlists guardaban índices del catálogo local (0..14).
+// Se convierten una sola vez a canciones de Deezer; el frontend completa portada y preview.
+const CATALOGO_ANTIGUO = [
+  { id: 3149529061, titulo: 'ME JALO', artista: 'Fuerza Regida' },
+  { id: 889550902, titulo: 'Bichiyal', artista: 'Bad Bunny' },
+  { id: 4208859922, titulo: 'BbY WOW', artista: 'KAROL G' },
+  { id: 2496106401, titulo: 'MR. OCTOBER', artista: 'Bad Bunny' },
+  { id: 4195166182, titulo: 'QUE LOUCURA (Remix)', artista: 'Dj Exe' },
+  { id: 1541688132, titulo: 'CONTANDO OVEJAS', artista: 'Wos' },
+  { id: 1392468602, titulo: 'Fuji En Vivo', artista: 'Luis Alberto Spinetta' },
+  { id: 71195208, titulo: 'Los Libros de la Buena Memoria', artista: 'Invisible' },
+  { id: 10410859, titulo: 'Cancion para los Días de la Vida', artista: 'Luis Alberto Spinetta' },
+  { id: 446028252, titulo: 'Meat Grinder', artista: 'Madvillain' },
+  { id: 446028402, titulo: 'Eye (feat. Stacy Epps)', artista: 'Madvillain' },
+  { id: 2839623462, titulo: 'Grado #8', artista: 'Ober' },
+  { id: 63565179, titulo: 'Love Me', artista: 'Lil Wayne' },
+  { id: 3833312421, titulo: 'EN EL AIRE', artista: 'Baby Jey' },
+  { id: 3281568071, titulo: 'Sol Mayor', artista: 'Pedropiedra' }
+];
+
+async function migrarPlaylistsAntiguas(Modelo) {
+  try {
+    // Se usa la colección directa para leer los números sin que Mongoose intente convertirlos
+    const antiguas = await Modelo.collection.find({ canciones: { $type: 'number' } }).toArray();
+    for (const p of antiguas) {
+      const vistas = new Set();
+      const canciones = [];
+      for (const c of p.canciones) {
+        const cancion = typeof c === 'number' ? CATALOGO_ANTIGUO[c] : c;
+        if (cancion && !vistas.has(cancion.id)) {
+          vistas.add(cancion.id);
+          canciones.push({ album: '', portada: '', portadaGrande: '', preview: '', ...cancion });
+        }
+      }
+      await Modelo.collection.updateOne({ _id: p._id }, { $set: { canciones } });
+    }
+    if (antiguas.length > 0) console.log(`Migradas ${antiguas.length} playlists al formato de Deezer.`);
+  } catch (error) {
+    console.error('Error migrando playlists antiguas:', error);
+  }
+}
 
 // 3. Middleware de Autenticación JWT
 function verificarToken(req, res, next) {
@@ -197,7 +305,8 @@ app.post('/api/playlists', verificarToken, async (req, res) => {
     if (typeof nombre !== 'string' || nombre.trim().length < 3) {
       return res.status(400).json({ mensaje: 'El nombre de la playlist debe tener al menos 3 caracteres.' });
     }
-    if (canciones !== undefined && !cancionesValidas(canciones)) {
+    const cancionesLimpias = canciones === undefined ? [] : limpiarCanciones(canciones);
+    if (cancionesLimpias === null) {
       return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
     }
 
@@ -215,7 +324,7 @@ app.post('/api/playlists', verificarToken, async (req, res) => {
       usuarioId: req.usuario.id,
       nombre: nombre.trim(),
       descripcion: typeof descripcion === 'string' ? descripcion.trim() : '',
-      canciones: canciones || []
+      canciones: cancionesLimpias
     });
 
     res.status(201).json(nueva);
@@ -234,7 +343,8 @@ app.put('/api/playlists/:id', verificarToken, async (req, res) => {
     if (descripcion !== undefined && typeof descripcion !== 'string') {
       return res.status(400).json({ mensaje: 'La descripción no es válida.' });
     }
-    if (canciones !== undefined && !cancionesValidas(canciones)) {
+    const cancionesLimpias = canciones === undefined ? undefined : limpiarCanciones(canciones);
+    if (cancionesLimpias === null) {
       return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
     }
 
@@ -243,7 +353,7 @@ app.put('/api/playlists/:id', verificarToken, async (req, res) => {
       {
         ...(nombre !== undefined && { nombre: nombre.trim() }),
         ...(descripcion !== undefined && { descripcion: descripcion.trim() }),
-        ...(canciones !== undefined && { canciones })
+        ...(cancionesLimpias !== undefined && { canciones: cancionesLimpias })
       },
       { returnDocument: 'after', runValidators: true }
     );
@@ -271,6 +381,77 @@ app.delete('/api/playlists/:id', verificarToken, async (req, res) => {
     res.json({ mensaje: 'Playlist eliminada correctamente.' });
   } catch (error) {
     res.status(400).json({ mensaje: 'ID de playlist inválido.' });
+  }
+});
+
+// ==========================================
+// HISTORIAL DE REPRODUCCIÓN (protegido, por usuario)
+// ==========================================
+
+// Últimas canciones escuchadas por el usuario autenticado (la más reciente primero)
+app.get('/api/historial', verificarToken, async (req, res) => {
+  try {
+    const limite = Math.min(Math.max(parseInt(req.query.limite, 10) || 50, 1), 100);
+    const entradas = await Historial.find({ usuarioId: req.usuario.id })
+      .sort({ reproducidaEn: -1 })
+      .limit(limite)
+      .select('-usuarioId -__v');
+    res.json(entradas);
+  } catch (error) {
+    res.status(500).json({ mensaje: 'Error al obtener el historial.' });
+  }
+});
+
+// Registra una reproducción. Si la canción ya estaba, solo actualiza la fecha y el contador
+app.post('/api/historial', verificarToken, async (req, res) => {
+  const cancion = limpiarCancion(req.body && req.body.cancion);
+  if (!cancion) {
+    return res.status(400).json({ mensaje: 'La canción no es válida.' });
+  }
+
+  const registrar = () => Historial.findOneAndUpdate(
+    { usuarioId: req.usuario.id, 'cancion.id': cancion.id },
+    { $set: { cancion, reproducidaEn: new Date() }, $inc: { reproducciones: 1 } },
+    { upsert: true, returnDocument: 'after', projection: { usuarioId: 0, __v: 0 } }
+  );
+
+  try {
+    res.status(201).json(await registrar());
+  } catch (error) {
+    // Dos reproducciones simultáneas pueden chocar con el índice único: se reintenta una vez
+    if (error && error.code === 11000) {
+      try {
+        return res.status(201).json(await registrar());
+      } catch (e) { /* cae al error de abajo */ }
+    }
+    res.status(500).json({ mensaje: 'Error al guardar en el historial.' });
+  }
+});
+
+// Quita una canción del historial del usuario
+app.delete('/api/historial/:cancionId', verificarToken, async (req, res) => {
+  const cancionId = Number(req.params.cancionId);
+  if (!Number.isSafeInteger(cancionId) || cancionId <= 0) {
+    return res.status(400).json({ mensaje: 'ID de canción inválido.' });
+  }
+  try {
+    const resultado = await Historial.deleteOne({ usuarioId: req.usuario.id, 'cancion.id': cancionId });
+    if (resultado.deletedCount === 0) {
+      return res.status(404).json({ mensaje: 'Esa canción no está en tu historial.' });
+    }
+    res.json({ mensaje: 'Canción quitada del historial.' });
+  } catch (error) {
+    res.status(500).json({ mensaje: 'Error al modificar el historial.' });
+  }
+});
+
+// Borra todo el historial del usuario
+app.delete('/api/historial', verificarToken, async (req, res) => {
+  try {
+    const resultado = await Historial.deleteMany({ usuarioId: req.usuario.id });
+    res.json({ mensaje: 'Historial borrado.', eliminadas: resultado.deletedCount });
+  } catch (error) {
+    res.status(500).json({ mensaje: 'Error al borrar el historial.' });
   }
 });
 
