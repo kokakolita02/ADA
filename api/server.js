@@ -8,6 +8,11 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
 
+if (!JWT_SECRET || !process.env.MONGO_URI) {
+  console.error('Faltan variables de entorno: JWT_SECRET y MONGO_URI son obligatorias (ver .env.example).');
+  process.exit(1);
+}
+
 app.use(express.json());
 
 // 1. Conexión a MongoDB
@@ -28,8 +33,15 @@ const playlistSchema = new mongoose.Schema({
   nombre: { type: String, required: true, trim: true },
   descripcion: { type: String, default: '', trim: true },
   canciones: { type: [Number], default: [] },
+  // 'favoritos' marca la playlist de favoritos del usuario (una por usuario)
+  tipo: { type: String, enum: ['normal', 'favoritos'], default: 'normal' },
   creadaEn: { type: Date, default: Date.now }
 });
+
+// Las canciones son índices del catálogo: enteros mayores o iguales a 0
+function cancionesValidas(canciones) {
+  return Array.isArray(canciones) && canciones.every((c) => Number.isInteger(c) && c >= 0);
+}
 
 const Usuario = mongoose.model('Usuario', usuarioSchema);
 const Playlist = mongoose.model('Playlist', playlistSchema);
@@ -78,12 +90,13 @@ app.post('/api/registro', async (req, res) => {
       passwordHash
     });
 
-    // Crear playlist inicial de bienvenida para el usuario nuevo
+    // Crear la playlist de favoritos del usuario nuevo
     await Playlist.create({
       usuarioId: nuevoUsuario._id,
-      nombre: 'Mis Favoritos',
-      descripcion: 'Tu lista personal en ADA MUSIC.',
-      canciones: [0, 1]
+      nombre: 'Favoritos',
+      descripcion: 'Tus canciones favoritas.',
+      canciones: [],
+      tipo: 'favoritos'
     });
 
     res.status(201).json({
@@ -155,19 +168,54 @@ app.get('/api/playlists', verificarToken, async (req, res) => {
   }
 });
 
+// Obtener (o crear si no existe) la playlist de favoritos del usuario autenticado
+app.get('/api/playlists/favoritos', verificarToken, async (req, res) => {
+  try {
+    const favoritos = await Playlist.findOneAndUpdate(
+      { usuarioId: req.usuario.id, tipo: 'favoritos' },
+      {
+        $setOnInsert: {
+          usuarioId: req.usuario.id,
+          nombre: 'Favoritos',
+          descripcion: 'Tus canciones favoritas.',
+          canciones: [],
+          tipo: 'favoritos'
+        }
+      },
+      { returnDocument: 'after', upsert: true }
+    );
+    res.json(favoritos);
+  } catch (error) {
+    res.status(500).json({ mensaje: 'Error al obtener favoritos.' });
+  }
+});
+
 // Crear playlist asociada al usuario autenticado
 app.post('/api/playlists', verificarToken, async (req, res) => {
   try {
     const { nombre, descripcion, canciones } = req.body;
-    if (!nombre || nombre.trim().length < 3) {
+    if (typeof nombre !== 'string' || nombre.trim().length < 3) {
       return res.status(400).json({ mensaje: 'El nombre de la playlist debe tener al menos 3 caracteres.' });
+    }
+    if (canciones !== undefined && !cancionesValidas(canciones)) {
+      return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
+    }
+
+    // Busca otra playlist del mismo usuario con el mismo nombre (sin importar mayúsculas)
+    const nombreEscapado = nombre.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existe = await Playlist.findOne({
+      usuarioId: req.usuario.id,
+      nombre: { $regex: '^' + nombreEscapado + '$', $options: 'i' }
+    });
+    if (existe) {
+      return res.status(409).json({ mensaje: 'Ya tienes una playlist con ese nombre.' });
     }
 
     const nueva = await Playlist.create({
       usuarioId: req.usuario.id,
       nombre: nombre.trim(),
-      descripcion: (descripcion || '').trim(),
-      canciones: Array.isArray(canciones) ? canciones : []
+      descripcion: typeof descripcion === 'string' ? descripcion.trim() : '',
+      canciones: canciones || []
     });
 
     res.status(201).json(nueva);
@@ -180,6 +228,16 @@ app.post('/api/playlists', verificarToken, async (req, res) => {
 app.put('/api/playlists/:id', verificarToken, async (req, res) => {
   try {
     const { nombre, descripcion, canciones } = req.body;
+    if (nombre !== undefined && (typeof nombre !== 'string' || nombre.trim().length < 3)) {
+      return res.status(400).json({ mensaje: 'El nombre de la playlist debe tener al menos 3 caracteres.' });
+    }
+    if (descripcion !== undefined && typeof descripcion !== 'string') {
+      return res.status(400).json({ mensaje: 'La descripción no es válida.' });
+    }
+    if (canciones !== undefined && !cancionesValidas(canciones)) {
+      return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
+    }
+
     const actualizada = await Playlist.findOneAndUpdate(
       { _id: req.params.id, usuarioId: req.usuario.id },
       {
@@ -187,7 +245,7 @@ app.put('/api/playlists/:id', verificarToken, async (req, res) => {
         ...(descripcion !== undefined && { descripcion: descripcion.trim() }),
         ...(canciones !== undefined && { canciones })
       },
-      { new: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!actualizada) {
