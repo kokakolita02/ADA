@@ -19,8 +19,9 @@ const tiempoTotal = document.getElementById("tiempoTotal");
 const btnFavorito = document.getElementById("btnFavorito");
 const iconoFavorito = document.getElementById("iconoFavorito");
 
-const CLAVE_PLAYLISTS = "ada_playlists";
-const ID_FAVORITOS = "favoritos";
+// Playlist de favoritos del usuario, traída desde la API (GET /api/playlists/favoritos)
+let favoritos = null;
+let guardandoFavorito = false;
 
 // Calcula cuál canción sigue (+1) o cuál va antes (-1), respetando la playlist si hay una
 function moverIndice(delta) {
@@ -63,34 +64,55 @@ function formatearTiempo(segundos) {
     return minutos + ":" + segundosTexto;
 }
 
-// Busca la playlist "Favoritos" en localStorage o la crea si es la primera vez
-function obtenerFavoritos() {
-    let playlists = JSON.parse(localStorage.getItem(CLAVE_PLAYLISTS)) || [];
-    let favoritos = playlists.find((p) => p.id === ID_FAVORITOS);
-    if (!favoritos) {
-        favoritos = { id: ID_FAVORITOS, nombre: "Favoritos", descripcion: "Tus canciones favoritas.", canciones: [] };
-        playlists.push(favoritos);
-        localStorage.setItem(CLAVE_PLAYLISTS, JSON.stringify(playlists));
+// Trae la playlist de favoritos del usuario desde la API (el servidor la crea si no existe)
+async function cargarFavoritos() {
+    if (!btnFavorito) return;
+    btnFavorito.disabled = true;
+    try {
+        favoritos = await apiFetch("/playlists/favoritos");
+        btnFavorito.title = "Agregar a favoritos";
+    } catch (error) {
+        console.error("No se pudieron cargar los favoritos:", error);
+        btnFavorito.title = "No se pudieron cargar los favoritos";
+    } finally {
+        btnFavorito.disabled = favoritos === null;
+        actualizarIconoFavorito();
     }
-    return { playlists, favoritos };
 }
 
-// Agrega o saca la canción actual de Favoritos
-function alternarFavorito() {
-    const { playlists, favoritos } = obtenerFavoritos();
-    if (favoritos.canciones.includes(indiceActual)) {
-        favoritos.canciones = favoritos.canciones.filter((i) => i !== indiceActual);
-    } else {
-        favoritos.canciones.push(indiceActual);
-    }
-    localStorage.setItem(CLAVE_PLAYLISTS, JSON.stringify(playlists));
+// Agrega o saca la canción actual de Favoritos y lo guarda en MongoDB
+async function alternarFavorito() {
+    if (!favoritos || guardandoFavorito) return;
+
+    const anteriores = favoritos.canciones;
+    const nuevas = anteriores.includes(indiceActual)
+        ? anteriores.filter((i) => i !== indiceActual)
+        : [...anteriores, indiceActual];
+
+    // Se pinta el cambio altiro y se revierte si la API falla
+    favoritos.canciones = nuevas;
     actualizarIconoFavorito();
+    guardandoFavorito = true;
+    btnFavorito.disabled = true;
+    try {
+        favoritos = await apiFetch("/playlists/" + favoritos._id, {
+            method: "PUT",
+            body: { canciones: nuevas }
+        });
+    } catch (error) {
+        favoritos.canciones = anteriores;
+        alert("No se pudo actualizar favoritos: " + error.message);
+    } finally {
+        guardandoFavorito = false;
+        btnFavorito.disabled = false;
+        actualizarIconoFavorito();
+    }
 }
 
-// Pinta el corazón lleno o vacío 
+// Pinta el corazón lleno o vacío
 function actualizarIconoFavorito() {
-    const { favoritos } = obtenerFavoritos();
-    const esFavorita = favoritos.canciones.includes(indiceActual);
+    if (!iconoFavorito) return;
+    const esFavorita = favoritos !== null && favoritos.canciones.includes(indiceActual);
     iconoFavorito.classList.toggle("fa-solid", esFavorita);
     iconoFavorito.classList.toggle("fa-regular", !esFavorita);
 }
@@ -209,4 +231,5 @@ if (audio) {
     }
 
     cargarCancion(indiceActual);
+    cargarFavoritos();
 }

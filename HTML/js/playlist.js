@@ -1,6 +1,8 @@
-const CLAVE_PLAYLISTS = "ada_playlists";
+// Las playlists se guardan en MongoDB a través de la API (/api/playlists).
+// Cada solicitud lleva el JWT (ver api.js) y el servidor solo devuelve las del usuario.
 let playlists = [];
-let idPlaylistAbierta = null; 
+let idPlaylistAbierta = null;
+let guardando = false;
 
 // Referencias al HTML
 const vistaListado = document.getElementById("vistaListado");
@@ -17,35 +19,54 @@ const formCrear = document.getElementById("formCrear");
 const inputNombre = document.getElementById("inputNombre");
 const inputDescripcion = document.getElementById("inputDescripcion");
 const errorNombre = document.getElementById("errorNombre");
+const btnSubmitCrear = formCrear.querySelector('button[type="submit"]');
 
 const selectCancion = document.getElementById("selectCancion");
+const btnConfirmarAgregar = document.getElementById("btnConfirmarAgregar");
+const btnEliminarPlaylist = document.getElementById("btnEliminarPlaylist");
 
 const modalCrear = new bootstrap.Modal(document.getElementById("modalCrear"));
 const modalAgregar = new bootstrap.Modal(document.getElementById("modalAgregar"));
 
-function cargarPlaylists() {
-    const guardado = localStorage.getItem(CLAVE_PLAYLISTS);
+function mostrarCargando(texto) {
+    contenedorPlaylists.innerHTML = `<div class="col-12"><div class="estado-vacio-oscuro">
+            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+            <span>${escaparHTML(texto)}</span>
+        </div></div>`;
+}
 
-    if (guardado === null) {
-        // Playlist de ejemplo para la primera vez que se abre la página
-        playlists = [
-            { id: 1, nombre: "Recomendado por RlNaiko64", descripcion: "Una selección para descubrir cosas nuevas.", canciones: [0, 1] },
-            { id: 2, nombre: "Para Estudiar", descripcion: "Música tranquila para concentrarse.", canciones: [5, 6] }
-        ];
-        guardarPlaylists();
-        return;
+// Cambia el texto de un botón mientras se espera la respuesta de la API
+function botonCargando(boton, cargando, textoCargando) {
+    if (cargando) {
+        boton.dataset.textoOriginal = boton.innerHTML;
+        boton.disabled = true;
+        boton.innerHTML = `<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>${textoCargando}`;
+    } else {
+        boton.disabled = false;
+        if (boton.dataset.textoOriginal) boton.innerHTML = boton.dataset.textoOriginal;
     }
-
-    playlists = JSON.parse(guardado);
 }
 
-function guardarPlaylists() {
-    localStorage.setItem(CLAVE_PLAYLISTS, JSON.stringify(playlists));
+async function cargarPlaylists() {
+    mostrarCargando("Cargando tus playlists…");
+    try {
+        playlists = await apiFetch("/playlists");
+        renderListado();
+    } catch (error) {
+        contenedorPlaylists.innerHTML = `<div class="col-12"><div class="alert alert-danger mb-0">
+                No se pudieron cargar las playlists: ${escaparHTML(error.message)}
+            </div></div>`;
+    }
 }
 
-// se usa ==  porque el id puede venir como número o como texto ("favoritos", el id fijo de la playlist de favorito)
 function buscarPlaylistPorId(id) {
-    return playlists.find((p) => p.id == id);
+    return playlists.find((p) => p._id === id);
+}
+
+// Reemplaza la playlist local por la versión que devolvió la API
+function actualizarLocal(playlistActualizada) {
+    const pos = playlists.findIndex((p) => p._id === playlistActualizada._id);
+    if (pos !== -1) playlists[pos] = playlistActualizada;
 }
 
 function mostrarMensaje(texto, tipo) {
@@ -53,6 +74,11 @@ function mostrarMensaje(texto, tipo) {
     mensaje.textContent = texto;
     mensaje.classList.remove("d-none");
     setTimeout(() => mensaje.classList.add("d-none"), 3000);
+}
+
+// Algunas canciones guardadas podrían no existir en el catálogo
+function cancionesExistentes(playlist) {
+    return playlist.canciones.filter((indice) => catalogo[indice] !== undefined);
 }
 
 function renderListado() {
@@ -64,24 +90,27 @@ function renderListado() {
     }
 
     contenedorPlaylists.innerHTML = playlists.map((p) => {
-        const portada = p.canciones.length > 0 ? catalogo[p.canciones[0]].portada : "../image/logochico.png";
+        const canciones = cancionesExistentes(p);
+        const portada = canciones.length > 0 ? catalogo[canciones[0]].portada : "../image/logochico.png";
+        const nombre = escaparHTML(p.nombre);
+        const icono = p.tipo === "favoritos" ? '<i class="fa-solid fa-heart me-1"></i>' : "";
 
         return `
             <div class="col">
                 <div class="card shadow-sm h-100 playlist-card-dark">
-                    <img src="${portada}" class="card-img-top" alt="Portada de ${p.nombre}"
+                    <img src="${portada}" class="card-img-top" alt="Portada de ${nombre}"
                          onerror="this.src='../image/logochico.png'">
                     <div class="card-body text-light">
-                        <h5 class="card-title fw-bold text-truncate">${p.nombre}</h5>
-                        <p class="card-text playlist-desc-dark">${p.descripcion || "Sin descripción"}</p>
+                        <h5 class="card-title fw-bold text-truncate">${icono}${nombre}</h5>
+                        <p class="card-text playlist-desc-dark">${escaparHTML(p.descripcion || "Sin descripción")}</p>
                         <div class="d-flex justify-content-between align-items-center">
                             <div class="btn-group">
-                                <button type="button" class="btn btn-sm btn-morado" onclick="reproducirPlaylist('${p.id}')">
+                                <button type="button" class="btn btn-sm btn-morado" onclick="reproducirPlaylist('${p._id}')">
                                     <i class="fa fa-play"></i> Reproducir
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-light" onclick="abrirPlaylist('${p.id}')">Editar</button>
+                                <button type="button" class="btn btn-sm btn-outline-light" onclick="abrirPlaylist('${p._id}')">Editar</button>
                             </div>
-                            <small class="playlist-desc-secundario">${p.canciones.length} canciones</small>
+                            <small class="playlist-desc-secundario">${canciones.length} canciones</small>
                         </div>
                     </div>
                 </div>
@@ -105,19 +134,26 @@ function volverAlListado() {
 
 function renderDetalle() {
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    if (!playlist) {
+        volverAlListado();
+        return;
+    }
+    const canciones = cancionesExistentes(playlist);
 
     detalleNombre.textContent = playlist.nombre;
     detalleDescripcion.textContent = playlist.descripcion || "Sin descripción";
-    detalleTotal.textContent = playlist.canciones.length + " canciones";
+    detalleTotal.textContent = canciones.length + " canciones";
+    // La playlist de favoritos se maneja desde el corazón del reproductor
+    btnEliminarPlaylist.classList.toggle("d-none", playlist.tipo === "favoritos");
 
-    if (playlist.canciones.length === 0) {
+    if (canciones.length === 0) {
         contenedorCanciones.innerHTML = `<div class="estado-vacio-oscuro">
                 <p class="mb-0">Vacía por ahora. Usa "Agregar canciones".</p>
             </div>`;
         return;
     }
 
-    contenedorCanciones.innerHTML = playlist.canciones.map((indice, i) => {
+    contenedorCanciones.innerHTML = canciones.map((indice, i) => {
         const c = catalogo[indice];
         return `
             <div class="fila-cancion">
@@ -130,11 +166,15 @@ function renderDetalle() {
                 <button class="btn-icono" type="button" title="Reproducir" onclick="reproducirCancion(${indice})">
                     <i class="fa fa-play"></i>
                 </button>
+                <button class="btn-icono" type="button" title="Quitar de la playlist" onclick="quitarCancion(${indice})">
+                    <i class="fa fa-xmark"></i>
+                </button>
             </div>`;
     }).join("");
 }
 
 // Guarda la cola en localStorage y manda al catálogo, que es donde suena todo
+// (la cola es solo un dato temporal de navegación, no un dato privado del usuario)
 function enviarACatalogo(cola, inicio) {
     localStorage.setItem("colaReproduccion", JSON.stringify({ cola: cola, inicio: inicio }));
     window.location.href = "catalogo.html";
@@ -143,33 +183,45 @@ function enviarACatalogo(cola, inicio) {
 // Suena la canción y después siguen las de la playlist
 function reproducirCancion(indice) {
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
-    enviarACatalogo(playlist.canciones, indice);
+    enviarACatalogo(cancionesExistentes(playlist), indice);
 }
 
 // Reproduce la playlist desde la primera canción
 function reproducirPlaylist(id) {
     const playlist = buscarPlaylistPorId(id);
+    const canciones = cancionesExistentes(playlist);
 
-    if (playlist.canciones.length === 0) {
+    if (canciones.length === 0) {
         mostrarMensaje("Esa playlist está vacía, agrégale canciones primero.", "warning");
         return;
     }
 
-    enviarACatalogo(playlist.canciones, playlist.canciones[0]);
+    enviarACatalogo(canciones, canciones[0]);
 }
-function eliminarPlaylist() {
-    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
 
+async function eliminarPlaylist() {
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    if (!playlist || guardando) return;
     if (!confirm(`¿Eliminar la playlist "${playlist.nombre}"?`)) return;
 
-    playlists = playlists.filter((p) => p.id != idPlaylistAbierta);
-    guardarPlaylists();
-    volverAlListado();
-    mostrarMensaje(`Playlist "${playlist.nombre}" eliminada.`, "success");
+    guardando = true;
+    botonCargando(btnEliminarPlaylist, true, "Eliminando…");
+    try {
+        await apiFetch("/playlists/" + playlist._id, { method: "DELETE" });
+        playlists = playlists.filter((p) => p._id !== playlist._id);
+        volverAlListado();
+        mostrarMensaje(`Playlist "${playlist.nombre}" eliminada.`, "success");
+    } catch (error) {
+        mostrarMensaje(error.message, "danger");
+    } finally {
+        guardando = false;
+        botonCargando(btnEliminarPlaylist, false);
+    }
 }
 
-formCrear.addEventListener("submit", (evento) => {
+formCrear.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+    if (guardando) return;
     const nombre = inputNombre.value.trim();
 
     let error = "";
@@ -184,12 +236,25 @@ formCrear.addEventListener("submit", (evento) => {
     }
 
     inputNombre.classList.remove("is-invalid");
-    playlists.push({ id: Date.now(), nombre, descripcion: inputDescripcion.value.trim(), canciones: [] });
-    guardarPlaylists();
-    formCrear.reset();
-    modalCrear.hide();
-    renderListado();
-    mostrarMensaje(`Playlist "${nombre}" creada correctamente.`, "success");
+    guardando = true;
+    botonCargando(btnSubmitCrear, true, "Creando…");
+    try {
+        const nueva = await apiFetch("/playlists", {
+            method: "POST",
+            body: { nombre, descripcion: inputDescripcion.value.trim(), canciones: [] }
+        });
+        playlists.unshift(nueva);
+        formCrear.reset();
+        modalCrear.hide();
+        renderListado();
+        mostrarMensaje(`Playlist "${nombre}" creada correctamente.`, "success");
+    } catch (err) {
+        inputNombre.classList.add("is-invalid");
+        errorNombre.textContent = err.message;
+    } finally {
+        guardando = false;
+        botonCargando(btnSubmitCrear, false);
+    }
 });
 
 inputNombre.addEventListener("input", () => inputNombre.classList.remove("is-invalid"));
@@ -216,26 +281,54 @@ function abrirModalAgregar() {
     modalAgregar.show();
 }
 
-function agregarCancionSeleccionada() {
-    const indice = selectCancion.value;
-
-    if (indice === "") return;
-
-    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
-    playlist.canciones.push(Number(indice));
-    guardarPlaylists();
+// Envía la nueva lista de canciones al servidor
+async function guardarCanciones(playlist, canciones) {
+    const actualizada = await apiFetch("/playlists/" + playlist._id, {
+        method: "PUT",
+        body: { canciones }
+    });
+    actualizarLocal(actualizada);
     renderDetalle();
-    modalAgregar.hide();
-    mostrarMensaje(`Se agregó "${catalogo[indice].nombre}" a la playlist.`, "success");
 }
 
+async function agregarCancionSeleccionada() {
+    const indice = selectCancion.value;
+    if (indice === "" || guardando) return;
 
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    guardando = true;
+    botonCargando(btnConfirmarAgregar, true, "Agregando…");
+    try {
+        await guardarCanciones(playlist, [...playlist.canciones, Number(indice)]);
+        modalAgregar.hide();
+        mostrarMensaje(`Se agregó "${catalogo[indice].nombre}" a la playlist.`, "success");
+    } catch (error) {
+        modalAgregar.hide();
+        mostrarMensaje(error.message, "danger");
+    } finally {
+        guardando = false;
+        botonCargando(btnConfirmarAgregar, false);
+    }
+}
+
+async function quitarCancion(indice) {
+    if (guardando) return;
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    guardando = true;
+    try {
+        await guardarCanciones(playlist, playlist.canciones.filter((i) => i !== indice));
+        mostrarMensaje(`Se quitó "${catalogo[indice].nombre}" de la playlist.`, "success");
+    } catch (error) {
+        mostrarMensaje(error.message, "danger");
+    } finally {
+        guardando = false;
+    }
+}
 
 document.getElementById("btnVolver").addEventListener("click", volverAlListado);
 document.getElementById("btnReproducirPlaylist").addEventListener("click", () => reproducirPlaylist(idPlaylistAbierta));
-document.getElementById("btnEliminarPlaylist").addEventListener("click", eliminarPlaylist);
+btnEliminarPlaylist.addEventListener("click", eliminarPlaylist);
 document.getElementById("btnAgregarCanciones").addEventListener("click", abrirModalAgregar);
-document.getElementById("btnConfirmarAgregar").addEventListener("click", agregarCancionSeleccionada);
+btnConfirmarAgregar.addEventListener("click", agregarCancionSeleccionada);
 
 cargarPlaylists();
-renderListado();

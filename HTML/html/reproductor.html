@@ -34,7 +34,7 @@
                 <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userDropdown">
                 <li><h6 class="dropdown-header">Opciones</h6></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" onclick="localStorage.removeItem('usuarioLogueado'); window.location.href='index.html?vista=login'; return false;">Cerrar sesión</a></li>
+                <li><a class="dropdown-item text-danger" onclick="cerrarSesion(); return false;">Cerrar sesión</a></li>
                 </ul>
                 </div>
             </div>
@@ -81,6 +81,7 @@
         </div>
     </main>
 
+    <script src="../js/api.js"></script>
     <script src="../js/catalogo.js"></script>
 <script src="../js/reproductor.js"></script>
 
