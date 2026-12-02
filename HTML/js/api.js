@@ -8,9 +8,13 @@ function obtenerToken() {
 
 // Borra la sesión del navegador y vuelve al login
 function cerrarSesion(motivo) {
+    // Detiene la música y olvida la cola para que no siga sonando para otro usuario
+    if (typeof detenerReproduccion === 'function') detenerReproduccion();
+    try { sessionStorage.removeItem('adaReproduccion'); } catch (e) { /* sin almacenamiento */ }
     localStorage.removeItem('token');
     localStorage.removeItem('usuarioLogueado');
     localStorage.removeItem('nombreUsuario');
+    localStorage.removeItem('fotoPerfil');
     const extra = motivo ? '&sesion=' + encodeURIComponent(motivo) : '';
     window.location.href = '../html/index.html?vista=login' + extra;
 }
