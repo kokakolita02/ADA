@@ -85,6 +85,9 @@ function appAdaMusic() {
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('usuarioLogueado', data.usuario.usuario);
                 localStorage.setItem('nombreUsuario', data.usuario.nombre);
+                // Datos de una sesión anterior (otra persona en este navegador) no se reutilizan
+                localStorage.removeItem('fotoPerfil');
+                sessionStorage.removeItem('adaReproduccion');
                 this.mensajeExito = 'Acceso concedido. Redirigiendo...';
 
                 setTimeout(() => {

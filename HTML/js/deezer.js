@@ -119,6 +119,24 @@ async function obtenerExitos(genero = 0, limite = 24) {
     return conPreview(datos.data || []).map(normalizarCancion);
 }
 
+// Artistas destacados del menú principal (IDs de Deezer)
+const ARTISTAS_DESTACADOS = {
+    spinetta: 75041,
+    badbunny: 10583405,
+    mfdoom: 2857
+};
+
+async function obtenerArtista(id) {
+    const a = await deezerJsonp('/artist/' + encodeURIComponent(id));
+    return { id: a.id, nombre: a.name, imagen: a.picture_medium || '' };
+}
+
+// Canciones más escuchadas de un artista
+async function obtenerTopArtista(id, limite = 25) {
+    const datos = await deezerJsonp('/artist/' + encodeURIComponent(id) + '/top', { limit: limite });
+    return conPreview(datos.data || []).map(normalizarCancion);
+}
+
 async function obtenerGeneros() {
     const datos = await deezerJsonp('/genre');
     return (datos.data || []).filter((g) => g.id !== 0).map((g) => ({ id: g.id, nombre: g.name }));

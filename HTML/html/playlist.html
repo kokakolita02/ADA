@@ -6,8 +6,9 @@
     <title>Playlists - ADA MUSIC</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="../css/menu.css?v=20261202" rel="stylesheet">
-    <link href="../css/playlist.css?v=20261202" rel="stylesheet">
+    <link href="../css/menu.css?v=2026120202" rel="stylesheet">
+    <link href="../css/playlist.css?v=2026120202" rel="stylesheet">
+    <link href="../css/mini-reproductor.css?v=2026120202" rel="stylesheet">
 </head>
 <body>
 
@@ -98,6 +99,9 @@
                 <button id="btnAgregarCanciones" class="btn btn-outline-light" type="button">
                     <i class="fa fa-plus me-1"></i> Agregar canciones
                 </button>
+                <button id="btnEditarPlaylist" class="btn btn-outline-light" type="button">
+                    <i class="fa fa-pen me-1"></i> Editar
+                </button>
                 <button id="btnEliminarPlaylist" class="btn btn-outline-danger" type="button">
                     <i class="fa fa-trash me-1"></i> Eliminar playlist
                 </button>
@@ -157,6 +161,41 @@
         </div>
     </div>
 
+    <!--  EDITAR PLAYLIST  -->
+    <div class="modal fade" id="modalEditar" tabindex="-1" aria-labelledby="tituloModalEditar" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="formEditar" novalidate>
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="tituloModalEditar">Editar playlist</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="inputEditarNombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="inputEditarNombre" maxlength="40">
+                            <div id="errorEditarNombre" class="invalid-feedback"></div>
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="inputEditarDescripcion" class="form-label">Descripción (opcional)</label>
+                            <textarea class="form-control" id="inputEditarDescripcion" rows="2" maxlength="120"></textarea>
+                        </div>
+                        <p class="small playlist-desc-secundario mt-3 mb-0">
+                            Para cambiar el orden usa las flechas <i class="fa fa-chevron-up"></i><i class="fa fa-chevron-down"></i> junto a cada canción.
+                        </p>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-morado">Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!--  AGREGAR CANCIONES -->
     <div class="modal fade" id="modalAgregar" tabindex="-1" aria-labelledby="tituloModalAgregar" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
@@ -182,11 +221,13 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../js/api.js?v=20261202"></script>
-    <script src="../js/deezer.js?v=20261202"></script>
-    <script src="../js/playlist.js?v=20261202"></script>
+    <script src="../js/api.js?v=2026120202"></script>
+    <script src="../js/deezer.js?v=2026120202"></script>
+    <script src="../js/mini-reproductor.js?v=2026120202"></script>
+    <script src="../js/reproductor.js?v=2026120202"></script>
+    <script src="../js/playlist.js?v=2026120202"></script>
 
-    <script src="../js/navbar.js?v=20261202"></script>
+    <script src="../js/navbar.js?v=2026120202"></script>
 
 </body>
 </html>

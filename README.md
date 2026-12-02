@@ -43,24 +43,31 @@ ADA/
 ├── deploy/
 │   └── nginx-ada.conf     Configuración de Nginx usada en la instancia
 └── HTML/
-    ├── html/              Vistas: index (inicio/login/registro), menu, catalogo, reproductor, playlist, historial
+    ├── html/              Vistas: index (inicio/login/registro), menu, catalogo, reproductor, playlist, historial, perfil
     ├── js/
-    │   ├── api.js         apiFetch(): agrega Authorization: Bearer <token> y maneja los 401
-    │   ├── app.js         Alpine.js para registro e inicio de sesión
-    │   ├── navbar.js      Exige sesión y valida el token con /api/perfil
-    │   ├── deezer.js      Conexión con Deezer por JSONP, selección de ADA y objeto canción
-    │   ├── explorador.js  Catálogo (Alpine.js): selección de ADA, búsqueda, géneros y "agregar a playlist"
-    │   ├── reproductor.js Reproductor con cola, favoritos e historial contra la API
-    │   └── playlist.js    CRUD de playlists contra /api/playlists y búsqueda en Deezer para agregar
-    ├── css/  image/
+    │   ├── api.js             apiFetch(): agrega Authorization: Bearer <token> y maneja los 401
+    │   ├── app.js             Alpine.js para registro e inicio de sesión
+    │   ├── navbar.js          Exige sesión, valida el token con /api/perfil, muestra nombre/foto y "Mi perfil"
+    │   ├── deezer.js          Conexión con Deezer por JSONP, selección de ADA, artistas y objeto canción
+    │   ├── explorador.js      Catálogo (Alpine.js): selección de ADA, búsqueda, géneros, artistas y "agregar a playlist"
+    │   ├── reproductor.js     Reproductor: cola, repetir, volumen, barra espaciadora, favoritos, historial
+    │   │                      y estado compartido entre páginas (la música sigue al navegar)
+    │   ├── mini-reproductor.js Barra inferior de reproducción para menú, playlists, historial y perfil
+    │   ├── playlist.js        CRUD de playlists: crear, renombrar, reordenar, agregar desde Deezer
+    │   └── perfil.js          Alpine.js de perfil.html: nombre y foto (recortada a 256x256 en el navegador)
+    ├── css/               catalogo, menu, playlist, reproductor, index y mini-reproductor (compartido)
+    └── image/
 ```
 
 ## Vistas
 
 - **Inicio / Iniciar sesión / Registrarse** (`index.html`): Alpine.js cambia entre las tres sin recargar. Muestra estados de carga, éxito y error.
-- **Menú principal** (`menu.html`).
-- **Catálogo** (`catalogo.html`): sección "Canciones seleccionadas por ADA Music", buscador en tiempo real sobre Deezer, éxitos por género, reproductor flotante con mini barra y botón para agregar o quitar cada canción de cualquier playlist.
-- **Reproductor** (`reproductor.html`), **Playlists** (`playlist.html`, con búsqueda en Deezer para agregar canciones) e **Historial** (`historial.html`, desde MongoDB).
+- **Menú principal** (`menu.html`): los "Artistas destacados" abren el catálogo con sus canciones más escuchadas en Deezer.
+- **Catálogo** (`catalogo.html`): sección "Canciones seleccionadas por ADA Music", buscador en tiempo real sobre Deezer, éxitos por género, lo más escuchado de un artista, reproductor flotante con mini barra y botón para agregar o quitar cada canción de cualquier playlist.
+- **Reproductor** (`reproductor.html`), **Playlists** (`playlist.html`: crear, renombrar, cambiar descripción, reordenar con flechas, eliminar y agregar canciones buscando en Deezer) e **Historial** (`historial.html`, desde MongoDB).
+- **Mi perfil** (`perfil.html`, desde el menú del usuario): cambiar el nombre y subir o quitar una foto de perfil. La foto y la inicial se ven junto al nombre en todas las páginas.
+- **La música sigue al cambiar de página:** menú, playlists, historial y perfil tienen una barra de reproducción inferior. El estado (cola, canción, segundo y si estaba sonando) se guarda en `sessionStorage` y la página siguiente lo retoma; hay una pausa breve mientras carga la nueva página. Si el navegador bloquea la reproducción automática, la canción queda lista en pausa.
+- **Reproductor:** anterior/siguiente, barra de progreso, repetir (toda la lista → esta canción → desactivado), volumen y silencio (se recuerdan entre visitas), favorito y **barra espaciadora** para reproducir o pausar (no actúa mientras se escribe en un campo).
 - Todas las vistas internas exigen sesión: sin token se redirige al login, y si la API responde 401 (token vencido o inválido) se borra la sesión y se muestra "Tu sesión expiró".
 - El diseño usa Bootstrap y se adapta a pantallas pequeñas.
 
@@ -77,10 +84,11 @@ ADA/
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/perfil` | Datos del usuario autenticado (sin hash de contraseña) |
+| GET | `/api/perfil` | Datos del usuario autenticado (sin hash de contraseña), incluida la foto |
+| PUT | `/api/perfil` | Cambia `{ nombre?, foto? }` del usuario autenticado. Nombre de 2 a 60 caracteres; foto como data URL JPG/PNG/WebP de hasta ~150 KB, o `""` para quitarla |
 | GET | `/api/playlists` | Playlists del usuario autenticado |
 | POST | `/api/playlists` | Crea una playlist `{ nombre, descripcion?, canciones? }` |
-| PUT | `/api/playlists/:id` | Modifica nombre, descripción o canciones de una playlist propia |
+| PUT | `/api/playlists/:id` | Modifica nombre, descripción o canciones (orden incluido) de una playlist propia. El nombre no puede repetirse y "Favoritos" no se puede renombrar |
 | DELETE | `/api/playlists/:id` | Elimina una playlist propia |
 | GET | `/api/playlists/favoritos` | Playlist de favoritos del usuario (se crea si no existe) |
 | GET | `/api/historial?limite=50` | Últimas canciones escuchadas (la más reciente primero, máximo 100) |
@@ -102,6 +110,7 @@ Si el token falta, es inválido o venció, todas responden **401**. La autorizac
 | `nombre` | String | |
 | `usuario` | String | único, en minúsculas |
 | `passwordHash` | String | hash bcrypt (10 rondas); nunca se devuelve |
+| `foto` | String | foto de perfil como data URL (256x256, JPEG); `""` si no tiene |
 | `creadoEn` | Date | |
 
 **`playlists`**
@@ -184,7 +193,8 @@ cp .env.example .env && nano .env      # completar valores
 chmod 600 .env
 npm ci --omit=dev
 pm2 start server.js --name ada-api
-pm2 save                                # pm2 startup para iniciar con el sistema
+sudo env PATH=$PATH:$(dirname $(which node)) $(which pm2) startup systemd -u ubuntu --hp /home/ubuntu
+pm2 save                                # guarda los procesos que PM2 levanta al arrancar
 
 chmod 711 /home/ubuntu                  # Nginx puede atravesar la carpeta sin listarla
 sudo cp ~/ADA/deploy/nginx-ada.conf /etc/nginx/sites-available/ada
@@ -219,6 +229,16 @@ sudo cp ~/ADA/deploy/nginx-ada.conf /etc/nginx/sites-available/ada && sudo nginx
 | Reiniciar | `pm2 restart ada-api` |
 | Ver logs | `pm2 logs ada-api` |
 | Guardar lista de procesos | `pm2 save` |
+
+### Arranque automático al reiniciar la instancia
+
+En AWS Academy la instancia se apaga al terminar el laboratorio. Para que el sitio funcione solo al volver a encenderla, MongoDB, Nginx y PM2 están habilitados como servicios de systemd. `pm2 startup` crea el servicio `pm2-ubuntu`, que al arrancar levanta los procesos guardados con `pm2 save`.
+
+```bash
+systemctl is-enabled mongod nginx pm2-ubuntu   # los tres deben decir "enabled"
+```
+
+Prueba: reiniciar la instancia (`sudo reboot` o desde la consola de AWS), esperar un par de minutos y abrir http://54.221.86.111 sin entrar por SSH. Después de un `pm2 start` o `pm2 delete` hay que volver a ejecutar `pm2 save`.
 
 ## Pruebas
 
@@ -298,11 +318,12 @@ HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, API pública de Deezer (JSONP
 - **Tarea 2:** Alpine.js, catálogo cargado con `fetch` desde `canciones.json`, buscador, formulario de sugerencias y datos en `localStorage`.
 - **Tarea 3:** API Express + MongoDB, registro e inicio de sesión con contraseñas hasheadas, JWT en todas las rutas internas, playlists y favoritos persistentes por usuario, despliegue con Nginx y PM2.
 - **Integración con Deezer:** catálogo desde la API de Deezer (búsqueda, éxitos por género y "Canciones seleccionadas por ADA Music"), objeto de canción único para playlists, favoritos e historial, e historial persistente en MongoDB.
+- **Mejoras:** la música sigue al cambiar de página, repetir, volumen y barra espaciadora, editar y reordenar playlists, artistas destacados enlazados a Deezer, perfil con nombre y foto, arranque automático con `pm2 startup`. Se quitaron `admin.html`, el formulario de sugerencias (ahora se puede buscar en todo Deezer) y una imagen sin uso.
 
 ## Limitaciones conocidas
 
 - Deezer solo entrega fragmentos de 30 segundos (`preview`), no canciones completas.
 - Si Deezer no responde, el catálogo muestra un error con botón "Reintentar"; las playlists y el historial se siguen viendo porque guardan título, artista y portada.
-- Las sugerencias de canciones siguen guardándose en `localStorage` (solo en ese navegador).
+- Al cambiar de página hay una pausa breve mientras carga la nueva (es un sitio de varias páginas, no una SPA). Algunos navegadores bloquean la reproducción automática: en ese caso la canción queda en pausa en el mismo segundo y basta con tocar ▶.
 - El sitio se sirve por HTTP (sin certificado TLS).
 - Se necesita Internet para cargar Bootstrap, Font Awesome, Alpine.js y la API de Deezer.

@@ -13,6 +13,7 @@ function explorador() {
         errorResultados: "",
         generos: [],
         generoActual: 0,
+        artista: null,          // { id, nombre } cuando se llega desde "Artistas destacados"
         busqueda: "",
         ultimaBusqueda: "",
         temporizadorBusqueda: null,
@@ -46,16 +47,41 @@ function explorador() {
             document.addEventListener("ada:cancion", (e) => { this.cancionActual = e.detail; });
             document.addEventListener("ada:playlist-actualizada", (e) => this.reemplazarPlaylist(e.detail));
 
-            // Si llegamos desde una playlist o el historial, parte sola esa cola
-            const colaGuardada = leerColaGuardada();
-            if (colaGuardada) {
-                this.mostrarReproductor = true;
-                reproducirCola(colaGuardada.cola, colaGuardada.inicioId, true);
-            }
+            // Retoma lo que sonaba en otra página; si llegó una cola nueva, abre el reproductor
+            this.reproduciendo = estaSonando();
+            iniciarReproduccion().then((origen) => {
+                if (origen === "cola") this.mostrarReproductor = true;
+            });
 
             this.cargarPlaylists();
             this.cargarGeneros();
-            await Promise.all([this.cargarSeleccion(), this.cargarExitos()]);
+
+            // Desde "Artistas destacados" del menú: catalogo.html?artista=<id de Deezer>
+            const idArtista = Number(new URLSearchParams(window.location.search).get("artista"));
+            const cargaDeezer = Number.isInteger(idArtista) && idArtista > 0
+                ? this.cargarArtista(idArtista)
+                : this.cargarExitos();
+            await Promise.all([this.cargarSeleccion(), cargaDeezer]);
+
+            if (this.artista) {
+                const titulo = document.getElementById("titulo-deezer");
+                if (titulo) titulo.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        },
+
+        async cargarArtista(id) {
+            this.artista = { id, nombre: "" };
+            obtenerArtista(id)
+                .then((a) => { if (this.artista && this.artista.id === id) this.artista = a; })
+                .catch((e) => console.error("No se pudo obtener el artista:", e));
+            return this.consultar(obtenerTopArtista(id), "No se pudieron cargar las canciones del artista desde Deezer.");
+        },
+
+        // Sale de la vista de un artista y quita ?artista= de la URL
+        salirDeArtista() {
+            if (!this.artista) return;
+            this.artista = null;
+            history.replaceState(null, "", window.location.pathname);
         },
 
         async cargarSeleccion() {
@@ -105,6 +131,7 @@ function explorador() {
         },
 
         elegirGenero(id) {
+            this.salirDeArtista();
             this.generoActual = Number(id);
             this.busqueda = "";
             this.ultimaBusqueda = "";
@@ -115,6 +142,7 @@ function explorador() {
         alEscribir() {
             clearTimeout(this.temporizadorBusqueda);
             const texto = this.busqueda.trim();
+            this.salirDeArtista();
             if (texto.length === 0) {
                 this.ultimaBusqueda = "";
                 this.cargarExitos();
@@ -129,6 +157,7 @@ function explorador() {
 
         get tituloResultados() {
             if (this.ultimaBusqueda) return 'Resultados en Deezer para "' + this.ultimaBusqueda + '"';
+            if (this.artista) return "Lo más escuchado de " + (this.artista.nombre || "este artista");
             const genero = this.generos.find((g) => g.id === this.generoActual);
             return genero ? "Éxitos en Deezer: " + genero.nombre : "Éxitos del momento en Deezer";
         },
@@ -171,14 +200,16 @@ function explorador() {
                     titulo: this.tituloResultados,
                     subtitulo: this.ultimaBusqueda
                         ? "Canciones, artistas y álbumes encontrados en todo Deezer."
-                        : "Lo más escuchado en Deezer ahora mismo.",
+                        : this.artista
+                            ? "Sus canciones más populares en Deezer. Elige un género para volver a los éxitos."
+                            : "Lo más escuchado en Deezer ahora mismo.",
                     canciones: this.resultados,
                     cargando: this.cargandoResultados,
                     error: this.errorResultados,
                     vacio: "Deezer no encontró canciones para tu búsqueda.",
                     reintentar: () => this.ultimaBusqueda
                         ? this.consultar(buscarCanciones(this.ultimaBusqueda), "No se pudo buscar en Deezer. Intenta nuevamente.")
-                        : this.cargarExitos()
+                        : this.artista ? this.cargarArtista(this.artista.id) : this.cargarExitos()
                 }
             ];
         },
@@ -274,7 +305,7 @@ function explorador() {
         anterior() { cancionAnterior(); },
 
         detener() {
-            document.getElementById("audio").pause();
+            detenerReproduccion();
             this.mostrarReproductor = false;
             this.cancionActual = null;
         }
