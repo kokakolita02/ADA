@@ -10,17 +10,17 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
     <!-- CSS propios: catálogo, reproductor y mini reproductor (compartido) -->
-    <link href="../css/catalogo.css?v=2026120202" rel="stylesheet">
-    <link href="../css/reproductor.css?v=2026120202" rel="stylesheet">
-    <link href="../css/mini-reproductor.css?v=2026120202" rel="stylesheet">
+    <link href="../css/catalogo.css?v=2026120203" rel="stylesheet">
+    <link href="../css/reproductor.css?v=2026120203" rel="stylesheet">
+    <link href="../css/mini-reproductor.css?v=2026120203" rel="stylesheet">
 
     <!-- 1) API propia (JWT) y conexión con Deezer (JSONP) -->
-    <script src="../js/api.js?v=2026120202"></script>
-    <script src="../js/deezer.js?v=2026120202"></script>
+    <script src="../js/api.js?v=2026120203"></script>
+    <script src="../js/deezer.js?v=2026120203"></script>
 
     <!-- 2) Nuestra función explorador() y el reproductor -->
-    <script src="../js/explorador.js?v=2026120202"></script>
-    <script src="../js/reproductor.js?v=2026120202" defer></script>
+    <script src="../js/explorador.js?v=2026120203"></script>
+    <script src="../js/reproductor.js?v=2026120203" defer></script>
 
     <!-- 3) Después Alpine.js (con defer para que funcione) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
@@ -78,8 +78,8 @@
             <div x-show="mostrarAyuda" x-cloak class="playlist-card-dark rounded-3 p-3 mb-4 text-white">
                 <h2 class="h5">¿Cómo usar el catálogo?</h2>
                 <ul class="mb-0 playlist-desc-secundario">
-                    <li>Las <strong>canciones seleccionadas por ADA Music</strong> y el resto del catálogo vienen de Deezer.</li>
-                    <li>Escribe en el buscador para encontrar cualquier canción, artista o álbum de Deezer.</li>
+                    <li>Arriba están las <strong>canciones seleccionadas por ADA Music</strong>; más abajo, el resto del catálogo.</li>
+                    <li>Escribe en el buscador para encontrar cualquier canción, artista o álbum.</li>
                     <li>Sin búsqueda, elige un género para ver sus éxitos del momento.</li>
                     <li>Presiona <strong>Reproducir</strong> para escuchar el fragmento de 30 segundos.</li>
                     <li>Con el botón <i class="fa fa-plus"></i> agregas o quitas la canción de tus playlists.</li>
@@ -90,7 +90,7 @@
 
             <!-- buscador: filtra la selección de ADA y busca en Deezer mientras se escribe -->
             <div class="mb-4">
-                <label for="buscador" class="form-label text-white">Buscar en Deezer</label>
+                <label for="buscador" class="form-label text-white">Buscar canciones, artistas o álbumes</label>
                 <input id="buscador" type="search" class="form-control form-control-lg"
                     placeholder="Ej: Spinetta, Bad Bunny, Madvillainy…"
                     autocomplete="off"
@@ -128,7 +128,7 @@
 
                     <!-- estados -->
                     <div x-show="seccion.cargando" class="estado-vacio-oscuro" role="status">
-                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div> Cargando canciones desde Deezer…
+                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div> Cargando canciones…
                     </div>
 
                     <!-- x-show va en el contenedor: d-flex de Bootstrap usa !important y le ganaría -->
@@ -198,10 +198,6 @@
                     </div>
                 </section>
             </template>
-
-            <p class="playlist-desc-secundario small text-center mb-5">
-                Catálogo, portadas y fragmentos de 30 segundos provistos por la API pública de Deezer.
-            </p>
 
            
             <!-- REPRODUCTOR FLOTANTE  -->
@@ -316,7 +312,10 @@
         <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top border-secondary">
 
             <!-- Copyright -->
-            <p class="col-md-4 mb-0 text-white-50">© 2026 ADA MUSIC</p>
+            <div class="col-md-4 mb-0">
+                <p class="mb-0 text-white-50">© 2026 ADA MUSIC</p>
+                <p class="mb-0 small text-white-50">API de Música obtenida desde Deezer</p>
+            </div>
 
             <!-- Logo -->
             <a href="menu.html" class="col-md-4 d-flex align-items-center justify-content-center mb-3 mb-md-0 me-md-auto text-decoration-none">
@@ -333,6 +332,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../js/navbar.js?v=2026120202"></script>
+    <script src="../js/navbar.js?v=2026120203"></script>
 </body>
 </html>
