@@ -140,7 +140,7 @@ async function cargarPosicion(nuevaPosicion, autoplay, tiempoInicial = 0) {
     mostrarCancion(c);
     avisarCambio();
     if (!c.preview) {
-        if (nombreArtista) nombreArtista.textContent = "Esta canción no tiene fragmento disponible en Deezer.";
+        if (nombreArtista) nombreArtista.textContent = "Esta canción no tiene un fragmento disponible.";
         return;
     }
     audio.src = c.preview;

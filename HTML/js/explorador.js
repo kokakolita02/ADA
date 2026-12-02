@@ -74,7 +74,7 @@ function explorador() {
             obtenerArtista(id)
                 .then((a) => { if (this.artista && this.artista.id === id) this.artista = a; })
                 .catch((e) => console.error("No se pudo obtener el artista:", e));
-            return this.consultar(obtenerTopArtista(id), "No se pudieron cargar las canciones del artista desde Deezer.");
+            return this.consultar(obtenerTopArtista(id), "No se pudieron cargar las canciones del artista. Intenta nuevamente.");
         },
 
         // Sale de la vista de un artista y quita ?artista= de la URL
@@ -89,10 +89,10 @@ function explorador() {
             this.errorSeleccion = "";
             try {
                 this.seleccion = await obtenerSeleccionAda();
-                if (this.seleccion.length === 0) throw new Error("Deezer no devolvió canciones.");
+                if (this.seleccion.length === 0) throw new Error("No se encontraron canciones.");
             } catch (e) {
                 console.error("No se pudo cargar la selección de ADA Music:", e);
-                this.errorSeleccion = "No se pudieron cargar las canciones seleccionadas desde Deezer. Intenta nuevamente.";
+                this.errorSeleccion = "No se pudieron cargar las canciones seleccionadas. Intenta nuevamente.";
             } finally {
                 this.cargandoSeleccion = false;
             }
@@ -127,7 +127,7 @@ function explorador() {
         },
 
         cargarExitos() {
-            return this.consultar(obtenerExitos(this.generoActual), "No se pudieron cargar los éxitos de Deezer. Intenta nuevamente.");
+            return this.consultar(obtenerExitos(this.generoActual), "No se pudieron cargar los éxitos. Intenta nuevamente.");
         },
 
         elegirGenero(id) {
@@ -151,15 +151,15 @@ function explorador() {
             if (texto.length < 2) return;
             this.temporizadorBusqueda = setTimeout(() => {
                 this.ultimaBusqueda = texto;
-                this.consultar(buscarCanciones(texto), "No se pudo buscar en Deezer. Intenta nuevamente.");
+                this.consultar(buscarCanciones(texto), "No se pudo realizar la búsqueda. Intenta nuevamente.");
             }, 400);
         },
 
         get tituloResultados() {
-            if (this.ultimaBusqueda) return 'Resultados en Deezer para "' + this.ultimaBusqueda + '"';
+            if (this.ultimaBusqueda) return 'Resultados para "' + this.ultimaBusqueda + '"';
             if (this.artista) return "Lo más escuchado de " + (this.artista.nombre || "este artista");
             const genero = this.generos.find((g) => g.id === this.generoActual);
-            return genero ? "Éxitos en Deezer: " + genero.nombre : "Éxitos del momento en Deezer";
+            return genero ? "Éxitos de " + genero.nombre : "Éxitos del momento";
         },
 
         // La búsqueda también filtra la selección de ADA (por título, artista o álbum)
@@ -187,7 +187,7 @@ function explorador() {
                     clave: "ada",
                     icono: "fa-star",
                     titulo: "Canciones seleccionadas por ADA Music",
-                    subtitulo: "Nuestra selección original, ahora servida desde Deezer.",
+                    subtitulo: "Nuestra selección original de canciones.",
                     canciones: this.seleccionFiltrada,
                     cargando: this.cargandoSeleccion,
                     error: this.errorSeleccion,
@@ -199,16 +199,16 @@ function explorador() {
                     icono: "fa-compact-disc",
                     titulo: this.tituloResultados,
                     subtitulo: this.ultimaBusqueda
-                        ? "Canciones, artistas y álbumes encontrados en todo Deezer."
+                        ? "Canciones, artistas y álbumes que coinciden con tu búsqueda."
                         : this.artista
-                            ? "Sus canciones más populares en Deezer. Elige un género para volver a los éxitos."
-                            : "Lo más escuchado en Deezer ahora mismo.",
+                            ? "Sus canciones más populares. Elige un género para volver a los éxitos."
+                            : "Lo más escuchado ahora mismo.",
                     canciones: this.resultados,
                     cargando: this.cargandoResultados,
                     error: this.errorResultados,
-                    vacio: "Deezer no encontró canciones para tu búsqueda.",
+                    vacio: "No se encontraron canciones para tu búsqueda.",
                     reintentar: () => this.ultimaBusqueda
-                        ? this.consultar(buscarCanciones(this.ultimaBusqueda), "No se pudo buscar en Deezer. Intenta nuevamente.")
+                        ? this.consultar(buscarCanciones(this.ultimaBusqueda), "No se pudo realizar la búsqueda. Intenta nuevamente.")
                         : this.artista ? this.cargarArtista(this.artista.id) : this.cargarExitos()
                 }
             ];
