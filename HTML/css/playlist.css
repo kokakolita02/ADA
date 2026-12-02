@@ -180,3 +180,31 @@ body {
         font-size: 0.95rem;
     }
 }
+/* Flechas para cambiar el orden de las canciones */
+.btns-orden {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.btn-orden {
+    background-color: #2b1b54;
+    border: none;
+    border-radius: 6px;
+    width: 30px;
+    height: 19px;
+    font-size: 0.7rem;
+    line-height: 1;
+    color: #d9cdf0;
+    padding: 0;
+}
+
+.btn-orden:hover:not(:disabled) {
+    background-color: #47307f;
+    color: #ffffff;
+}
+
+.btn-orden:disabled {
+    opacity: 0.3;
+}

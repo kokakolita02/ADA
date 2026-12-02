@@ -163,8 +163,9 @@ function renderDetalle() {
     detalleNombre.textContent = playlist.nombre;
     detalleDescripcion.textContent = playlist.descripcion || "Sin descripción";
     detalleTotal.textContent = playlist.canciones.length + " canciones";
-    // La playlist de favoritos se maneja desde el corazón del reproductor
+    // La playlist de favoritos se maneja desde el corazón del reproductor: no se renombra ni se elimina
     btnEliminarPlaylist.classList.toggle("d-none", playlist.tipo === "favoritos");
+    btnEditarPlaylist.classList.toggle("d-none", playlist.tipo === "favoritos");
 
     if (playlist.canciones.length === 0) {
         contenedorCanciones.innerHTML = `<div class="estado-vacio-oscuro">
@@ -173,7 +174,18 @@ function renderDetalle() {
         return;
     }
 
+    const total = playlist.canciones.length;
     contenedorCanciones.innerHTML = playlist.canciones.map((c, i) => filaCancion(c, i + 1, `
+        <div class="btns-orden">
+            <button class="btn-orden" type="button" title="Subir" aria-label="Subir ${escaparHTML(c.titulo)}"
+                    data-mover="${Number(c.id)}:-1" onclick="moverCancion(${Number(c.id)}, -1)" ${i === 0 ? "disabled" : ""}>
+                <i class="fa fa-chevron-up"></i>
+            </button>
+            <button class="btn-orden" type="button" title="Bajar" aria-label="Bajar ${escaparHTML(c.titulo)}"
+                    data-mover="${Number(c.id)}:1" onclick="moverCancion(${Number(c.id)}, 1)" ${i === total - 1 ? "disabled" : ""}>
+                <i class="fa fa-chevron-down"></i>
+            </button>
+        </div>
         <button class="btn-icono" type="button" title="Reproducir" onclick="reproducirCancion(${Number(c.id)})">
             <i class="fa fa-play"></i>
         </button>
@@ -182,9 +194,13 @@ function renderDetalle() {
         </button>`)).join("");
 }
 
-// Guarda la cola y manda al catálogo, que es donde suena todo
-// (la cola es solo un dato temporal de navegación, no un dato privado del usuario)
+// Reproduce la lista en el mini reproductor de esta misma página.
+// Si la página no lo tuviera, deja la cola y manda al catálogo como respaldo.
 function enviarACatalogo(canciones, idInicio) {
+    if (typeof reproducirCola === "function" && document.getElementById("audio")) {
+        reproducirCola(canciones.map(cancionParaGuardar), idInicio, true);
+        return;
+    }
     localStorage.setItem("colaReproduccion", JSON.stringify({
         cola: canciones.map(cancionParaGuardar),
         inicioId: idInicio
@@ -196,6 +212,84 @@ function enviarACatalogo(canciones, idInicio) {
 function reproducirCancion(id) {
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
     enviarACatalogo(playlist.canciones, id);
+}
+
+// ---------- Editar nombre, descripción y orden ----------
+const modalEditar = new bootstrap.Modal(document.getElementById("modalEditar"));
+const formEditar = document.getElementById("formEditar");
+const inputEditarNombre = document.getElementById("inputEditarNombre");
+const inputEditarDescripcion = document.getElementById("inputEditarDescripcion");
+const errorEditarNombre = document.getElementById("errorEditarNombre");
+const btnEditarPlaylist = document.getElementById("btnEditarPlaylist");
+
+function abrirModalEditar() {
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    if (!playlist || playlist.tipo === "favoritos") return;
+    inputEditarNombre.value = playlist.nombre;
+    inputEditarDescripcion.value = playlist.descripcion || "";
+    inputEditarNombre.classList.remove("is-invalid");
+    modalEditar.show();
+}
+
+formEditar.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    const nombre = inputEditarNombre.value.trim();
+
+    let error = "";
+    if (nombre.length < 3) error = "Debe tener al menos 3 caracteres.";
+    else if (playlists.some((p) => p._id !== playlist._id && p.nombre.toLowerCase() === nombre.toLowerCase())) error = "Ya existe una playlist con ese nombre.";
+    if (error) {
+        inputEditarNombre.classList.add("is-invalid");
+        errorEditarNombre.textContent = error;
+        return;
+    }
+
+    const boton = formEditar.querySelector('button[type="submit"]');
+    guardando = true;
+    botonCargando(boton, true, "Guardando…");
+    try {
+        const actualizada = await apiFetch("/playlists/" + playlist._id, {
+            method: "PUT",
+            body: { nombre, descripcion: inputEditarDescripcion.value.trim() }
+        });
+        actualizarLocal(actualizada);
+        renderDetalle();
+        modalEditar.hide();
+        mostrarMensaje("Playlist actualizada.", "success");
+    } catch (err) {
+        inputEditarNombre.classList.add("is-invalid");
+        errorEditarNombre.textContent = err.message;
+    } finally {
+        guardando = false;
+        botonCargando(boton, false);
+    }
+});
+
+inputEditarNombre.addEventListener("input", () => inputEditarNombre.classList.remove("is-invalid"));
+
+// Sube (-1) o baja (+1) una canción dentro de la playlist abierta
+async function moverCancion(id, delta) {
+    if (guardando) return;
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    const desde = playlist.canciones.findIndex((c) => c.id === id);
+    const hasta = desde + delta;
+    if (desde === -1 || hasta < 0 || hasta >= playlist.canciones.length) return;
+
+    const nuevas = playlist.canciones.slice();
+    [nuevas[desde], nuevas[hasta]] = [nuevas[hasta], nuevas[desde]];
+    guardando = true;
+    try {
+        await guardarCanciones(playlist, nuevas);
+        // Mantiene el foco en la misma canción para poder seguir moviéndola con el teclado
+        const boton = document.querySelector(`[data-mover="${id}:${delta}"]`) || document.querySelector(`[data-mover^="${id}:"]:not(:disabled)`);
+        if (boton) boton.focus();
+    } catch (error) {
+        mostrarMensaje(error.message, "danger");
+    } finally {
+        guardando = false;
+    }
 }
 
 // Reproduce la playlist desde la primera canción
@@ -381,5 +475,6 @@ document.getElementById("btnVolver").addEventListener("click", volverAlListado);
 document.getElementById("btnReproducirPlaylist").addEventListener("click", () => reproducirPlaylist(idPlaylistAbierta));
 btnEliminarPlaylist.addEventListener("click", eliminarPlaylist);
 document.getElementById("btnAgregarCanciones").addEventListener("click", abrirModalAgregar);
+btnEditarPlaylist.addEventListener("click", abrirModalEditar);
 
 cargarPlaylists();

@@ -28,8 +28,13 @@ const usuarioSchema = new mongoose.Schema({
   nombre: { type: String, required: true, trim: true },
   usuario: { type: String, required: true, unique: true, trim: true, lowercase: true },
   passwordHash: { type: String, required: true },
+  // Foto de perfil como data URL (el navegador la recorta a 256x256 antes de enviarla)
+  foto: { type: String, default: '' },
   creadoEn: { type: Date, default: Date.now }
 });
+
+const FOTO_MAX_CARACTERES = 200000; // ~150 KB de imagen
+const FOTO_VALIDA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 // Canción de Deezer: el mismo objeto que usa el frontend (HTML/js/deezer.js)
 const cancionSchema = new mongoose.Schema({
@@ -266,6 +271,47 @@ app.get('/api/perfil', verificarToken, async (req, res) => {
   }
 });
 
+// Editar el perfil propio: nombre y/o foto ('' para quitar la foto)
+app.put('/api/perfil', verificarToken, async (req, res) => {
+  try {
+    const { nombre, foto } = req.body || {};
+    const cambios = {};
+
+    if (nombre !== undefined) {
+      if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 60) {
+        return res.status(400).json({ mensaje: 'El nombre debe tener entre 2 y 60 caracteres.' });
+      }
+      cambios.nombre = nombre.trim();
+    }
+
+    if (foto !== undefined) {
+      if (typeof foto !== 'string' || (foto !== '' && (foto.length > FOTO_MAX_CARACTERES || !FOTO_VALIDA.test(foto)))) {
+        return res.status(400).json({ mensaje: 'La foto debe ser una imagen JPG, PNG o WebP de hasta 150 KB.' });
+      }
+      cambios.foto = foto;
+    }
+
+    if (Object.keys(cambios).length === 0) {
+      return res.status(400).json({ mensaje: 'No hay cambios para guardar.' });
+    }
+
+    const user = await Usuario.findByIdAndUpdate(req.usuario.id, cambios, { returnDocument: 'after', runValidators: true })
+      .select('-passwordHash');
+    if (!user) return res.status(404).json({ mensaje: 'Usuario no encontrado.' });
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ mensaje: 'Error al actualizar el perfil.' });
+  }
+});
+
+// ¿El usuario ya tiene otra playlist con ese nombre? (sin importar mayúsculas)
+async function nombreRepetido(usuarioId, nombre, excluirId) {
+  const nombreEscapado = nombre.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const filtro = { usuarioId, nombre: { $regex: '^' + nombreEscapado + '$', $options: 'i' } };
+  if (excluirId) filtro._id = { $ne: excluirId };
+  return Boolean(await Playlist.exists(filtro));
+}
+
 // Obtener solo las playlists del usuario autenticado
 app.get('/api/playlists', verificarToken, async (req, res) => {
   try {
@@ -310,13 +356,7 @@ app.post('/api/playlists', verificarToken, async (req, res) => {
       return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
     }
 
-    // Busca otra playlist del mismo usuario con el mismo nombre (sin importar mayúsculas)
-    const nombreEscapado = nombre.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const existe = await Playlist.findOne({
-      usuarioId: req.usuario.id,
-      nombre: { $regex: '^' + nombreEscapado + '$', $options: 'i' }
-    });
-    if (existe) {
+    if (await nombreRepetido(req.usuario.id, nombre)) {
       return res.status(409).json({ mensaje: 'Ya tienes una playlist con ese nombre.' });
     }
 
@@ -340,12 +380,24 @@ app.put('/api/playlists/:id', verificarToken, async (req, res) => {
     if (nombre !== undefined && (typeof nombre !== 'string' || nombre.trim().length < 3)) {
       return res.status(400).json({ mensaje: 'El nombre de la playlist debe tener al menos 3 caracteres.' });
     }
-    if (descripcion !== undefined && typeof descripcion !== 'string') {
-      return res.status(400).json({ mensaje: 'La descripción no es válida.' });
+    if (descripcion !== undefined && (typeof descripcion !== 'string' || descripcion.length > 200)) {
+      return res.status(400).json({ mensaje: 'La descripción no es válida (máximo 200 caracteres).' });
     }
     const cancionesLimpias = canciones === undefined ? undefined : limpiarCanciones(canciones);
     if (cancionesLimpias === null) {
       return res.status(400).json({ mensaje: 'La lista de canciones no es válida.' });
+    }
+
+    const actual = await Playlist.findOne({ _id: req.params.id, usuarioId: req.usuario.id });
+    if (!actual) {
+      return res.status(404).json({ mensaje: 'Playlist no encontrada o no tienes permiso para editarla.' });
+    }
+    // Favoritos tiene nombre fijo: solo cambian sus canciones
+    if (actual.tipo === 'favoritos' && (nombre !== undefined || descripcion !== undefined)) {
+      return res.status(400).json({ mensaje: 'La playlist Favoritos no se puede renombrar.' });
+    }
+    if (nombre !== undefined && await nombreRepetido(req.usuario.id, nombre, actual._id)) {
+      return res.status(409).json({ mensaje: 'Ya tienes una playlist con ese nombre.' });
     }
 
     const actualizada = await Playlist.findOneAndUpdate(
