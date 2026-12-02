@@ -17,6 +17,7 @@
     <script src="../js/explorador.js"></script>
 
     <!-- Scripts -->
+    <script src="../js/api.js"></script>
     <script src="../js/catalogo.js"></script>
     <script src="../js/reproductor.js" defer></script>
 
@@ -104,7 +105,7 @@
                 <span id="nombre-usuario-nav"></span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userDropdown">
-                <li><a class="dropdown-item text-danger" href="#" onclick="localStorage.removeItem('usuarioLogueado'); window.location.href='index.html?vista=login'; return false;">Cerrar sesión</a></li>
+                <li><a class="dropdown-item text-danger" href="#" onclick="cerrarSesion(); return false;">Cerrar sesión</a></li>
                 </ul>
                 </div>
 
