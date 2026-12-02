@@ -40,7 +40,7 @@ body {
     background-color: #1e123a;
 }
 
-/* Tarjetas de canciones y panel de ayuda / sugerencias */
+/* Tarjetas de canciones y panel de ayuda */
 .playlist-card-dark {
     background-color: #3d2673;
     border: 1px solid #5a3c9e;
@@ -126,82 +126,6 @@ body {
     align-items: center;
 }
 
-.mini-reproductor {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 1030;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 1rem;
-    background-color: #3d2673;
-    border-top: 1px solid #5a3c9e;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
-    color: white;
-}
-
-/* Barrita de progreso que se ve arriba del mini reproductor */
-.mini-progreso {
-    position: absolute;
-    top: -1px; left: 0;
-    height: 3px;
-    background-color: #c77dd0;
-    transition: width 0.25s linear;
-}
-
-.mini-info {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    flex-grow: 1;
-    cursor: pointer;
-}
-
-.mini-info img {
-    width: 48px;
-    height: 48px;
-    object-fit: cover;
-    border-radius: 8px;
-    background-color: #1e123a;
-    flex-shrink: 0;
-}
-
-.mini-textos { min-width: 0; }
-
-.mini-titulo, .mini-artista {
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.mini-titulo { font-weight: 600; }
-.mini-artista { color: #bda6df; font-size: 0.85rem; }
-
-.mini-controles {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
-}
-
-.mini-controles .btn-icono {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.mini-controles .mini-play {
-    width: 44px;
-    height: 44px;
-    background-color: #7c2d82;
-    color: #ffffff;
-}
-
-/* En pantallas chicas se esconden los botones opcionales */
-@media (max-width: 575.98px) {
-    .mini-opcional { display: none !important; }
-}
 
 /* ---------- Catálogo con Deezer ---------- */
 

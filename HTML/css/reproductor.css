@@ -87,3 +87,39 @@ footer .nav-link {
 .btn-favorito .fa-solid {
     color: #e0245e;
 }
+
+
+/* Repetir: apagado en gris, activo en lila. El "1" indica repetir esta canción */
+.btn-repetir {
+    position: relative;
+    font-size: 1.3rem;
+    opacity: 0.55;
+}
+
+.btn-repetir.activo {
+    color: #c77dd0;
+    opacity: 1;
+}
+
+.btn-repetir .indicador-una {
+    position: absolute;
+    top: 0;
+    right: -6px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 8px;
+    background-color: #c77dd0;
+    color: #1e123a;
+}
+
+/* Control de volumen */
+.control-volumen .btn-favorito {
+    font-size: 1.1rem;
+    width: 2rem;
+}
+
+.control-volumen .form-range {
+    max-width: 220px;
+}

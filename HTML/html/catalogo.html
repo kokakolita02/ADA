@@ -9,74 +9,18 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <!-- Solo dos CSS propios: el del catálogo y el del reproductor -->
-    <link href="../css/catalogo.css?v=20261202" rel="stylesheet">
-    <link href="../css/reproductor.css?v=20261202" rel="stylesheet">
+    <!-- CSS propios: catálogo, reproductor y mini reproductor (compartido) -->
+    <link href="../css/catalogo.css?v=2026120202" rel="stylesheet">
+    <link href="../css/reproductor.css?v=2026120202" rel="stylesheet">
+    <link href="../css/mini-reproductor.css?v=2026120202" rel="stylesheet">
 
     <!-- 1) API propia (JWT) y conexión con Deezer (JSONP) -->
-    <script src="../js/api.js?v=20261202"></script>
-    <script src="../js/deezer.js?v=20261202"></script>
+    <script src="../js/api.js?v=2026120202"></script>
+    <script src="../js/deezer.js?v=2026120202"></script>
 
     <!-- 2) Nuestra función explorador() y el reproductor -->
-    <script src="../js/explorador.js?v=20261202"></script>
-    <script src="../js/reproductor.js?v=20261202" defer></script>
-
-    <!-- Función "¿Sugerir una canción?"  -->
-    <script>
-        // Función que Alpine usa en x-data="sugerirCancion()"
-        function sugerirCancion() {
-            return {
-                // --- Estado ---
-                abierto: false,     // visibilidad (si o no)
-                nombre: '',         // cada campo se conecta con x-model
-                artista: '',
-                genero: '',
-                comentario: '',
-                error: '',          // texto de error
-                enviado: false,     // true sise guardó bien
-
-                // Se ejecuta al enviar el formulario 
-                enviar() {
-                    //  limpiar mensajes anteriores
-                    this.error = '';
-                    this.enviado = false;
-
-                    //  Validación (nombre y artista son obligatorios)
-                    if (this.nombre.trim() === '' || this.artista.trim() === '') {
-                        this.error = 'Completa al menos el nombre de la canción y el artista.';
-                        return;
-                    }
-
-                    //  Lee las sugerencias que ya había (o un arreglo vacío)
-                    let sugerencias = [];
-                    try {
-                        sugerencias = JSON.parse(localStorage.getItem('sugerencias')) || [];
-                    } catch (e) {
-                        sugerencias = [];
-                    }
-
-                    //  Agrega la nueva sugerencia
-                    sugerencias.push({
-                        nombre: this.nombre.trim(),
-                        artista: this.artista.trim(),
-                        genero: this.genero.trim(),
-                        comentario: this.comentario.trim(),
-                        fecha: new Date().toISOString()
-                    });
-
-                    //  Guarda el arreglo completo (localStorage solo guarda texto)
-                    localStorage.setItem('sugerencias', JSON.stringify(sugerencias));
-
-                    //  Vacia el formulario y muestra el mensaje de éxito
-                    this.nombre = '';
-                    this.artista = '';
-                    this.genero = '';
-                    this.comentario = '';
-                    this.enviado = true;
-                }
-            };
-        }
-    </script>
+    <script src="../js/explorador.js?v=2026120202"></script>
+    <script src="../js/reproductor.js?v=2026120202" defer></script>
 
     <!-- 3) Después Alpine.js (con defer para que funcione) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
@@ -139,76 +83,10 @@
                     <li>Sin búsqueda, elige un género para ver sus éxitos del momento.</li>
                     <li>Presiona <strong>Reproducir</strong> para escuchar el fragmento de 30 segundos.</li>
                     <li>Con el botón <i class="fa fa-plus"></i> agregas o quitas la canción de tus playlists.</li>
-                    <li>Con la flecha del reproductor la música sigue sonando en una barra mini al final de la página.</li>
+                    <li>Con la flecha del reproductor la música sigue sonando en una barra al final de la página, también al cambiar de página.</li>
+                    <li>La barra espaciadora reproduce o pausa. En el reproductor puedes ajustar el volumen y el modo repetir.</li>
                 </ul>
             </div>
-
-           
-            <!-- sugerir una canción  -->
-         
-           
-            <div x-data="sugerirCancion()" class="mb-4">
-
-                <!-- Botón que abre o cierra el formulario -->
-                <button type="button" class="btn btn-morado"
-                        @click="abierto = !abierto"
-                        :aria-expanded="abierto">
-                    <i class="fa fa-lightbulb me-1"></i> ¿Sugerir una canción?
-                </button>
-
-                <!-- Panel del formulario solo se ve cuando está avierto  -->
-                <div x-show="abierto" x-cloak x-transition
-                     class="playlist-card-dark rounded-3 p-3 mt-3 text-white">
-
-                    <h2 class="h5 mb-3">Sugiere una canción para el catálogo</h2>
-
-                    <!-- @submit.prevent evita que la página se recargue al enviar -->
-                    <form @submit.prevent="enviar()" novalidate>
-                        <div class="row g-3">
-
-                            <div class="col-12 col-md-6">
-                                <label for="sug-nombre" class="form-label">Nombre de la canción *</label>
-                                <input id="sug-nombre" type="text" class="form-control"
-                                       maxlength="80" x-model="nombre">
-                            </div>
-
-                            <div class="col-12 col-md-6">
-                                <label for="sug-artista" class="form-label">Artista *</label>
-                                <input id="sug-artista" type="text" class="form-control"
-                                       maxlength="80" x-model="artista">
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label for="sug-genero" class="form-label">Género (opcional)</label>
-                                <input id="sug-genero" type="text" class="form-control"
-                                       maxlength="40" x-model="genero">
-                            </div>
-
-                            <div class="col-12 col-md-8">
-                                <label for="sug-comentario" class="form-label">Comentario (opcional)</label>
-                                <input id="sug-comentario" type="text" class="form-control"
-                                       maxlength="150" x-model="comentario">
-                            </div>
-
-                        </div>
-
-                        <!-- Mensaje de error (si falta algo) -->
-                        <div x-show="error !== ''" x-cloak class="alert alert-danger mt-3 mb-0" role="alert">
-                            <span x-text="error"></span>
-                        </div>
-
-                        <!-- Mensaje de éxito -->
-                        <div x-show="enviado" x-cloak class="alert alert-success mt-3 mb-0" role="status">
-                            ¡Gracias! Tu sugerencia quedó guardada.
-                        </div>
-
-                        <button type="submit" class="btn btn-morado mt-3">
-                            <i class="fa fa-paper-plane me-1"></i> Enviar sugerencia
-                        </button>
-                    </form>
-                </div>
-            </div>
-            <!-- FIN SUGERIR UNA CANCIÓN -->
 
             <!-- buscador: filtra la selección de ADA y busca en Deezer mientras se escribe -->
             <div class="mb-4">
@@ -368,10 +246,25 @@
                         </button>
                     </div>
 
-                    <!-- Botón de favorito -->
-                    <button id="btnFavorito" class="btn-favorito mt-3" type="button" aria-label="Agregar a favoritos">
-                        <i id="iconoFavorito" class="fa-regular fa-heart" aria-hidden="true"></i>
-                    </button>
+                    <!-- Repetir y favorito -->
+                    <div class="d-flex justify-content-center align-items-center gap-4 mt-3">
+                        <button id="btnRepetir" class="btn-favorito btn-repetir" type="button" aria-label="Repetir">
+                            <i class="fa fa-repeat" aria-hidden="true"></i><span id="indicadorRepetirUna" class="indicador-una" hidden>1</span>
+                        </button>
+                        <button id="btnFavorito" class="btn-favorito" type="button" aria-label="Agregar a favoritos">
+                            <i id="iconoFavorito" class="fa-regular fa-heart" aria-hidden="true"></i>
+                        </button>
+                    </div>
+
+                    <!-- Volumen -->
+                    <div class="d-flex justify-content-center align-items-center gap-2 mt-3 control-volumen">
+                        <button id="btnSilencio" class="btn-favorito" type="button" aria-label="Silenciar">
+                            <i id="iconoVolumen" class="fa fa-volume-high" aria-hidden="true"></i>
+                        </button>
+                        <input id="volumen" type="range" class="form-range flex-grow-1" min="0" max="100" value="100" aria-label="Volumen">
+                    </div>
+
+                    <p class="small text-white-50 mt-3 mb-0">Barra espaciadora: reproducir / pausar</p>
 
                 </div>
             </div>
@@ -440,6 +333,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../js/navbar.js?v=20261202"></script>
+    <script src="../js/navbar.js?v=2026120202"></script>
 </body>
 </html>

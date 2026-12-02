@@ -63,3 +63,13 @@ body {
 .hero-ada img:hover {
     transform: scale(1.02);
 }
+/* Artistas destacados: toda la tarjeta lleva al catálogo con sus canciones */
+.card-cover {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-cover:hover,
+.card-cover:focus-within {
+    transform: translateY(-4px);
+    box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.45) !important;
+}
