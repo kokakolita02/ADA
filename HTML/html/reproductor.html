@@ -6,8 +6,8 @@
     <title>Reproductor - ADA MUSIC</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="../css/menu.css" rel="stylesheet">
-    <link href="../css/reproductor.css" rel="stylesheet">
+    <link href="../css/menu.css?v=20261202" rel="stylesheet">
+    <link href="../css/reproductor.css?v=20261202" rel="stylesheet">
 </head>
 <body >
     
@@ -81,29 +81,30 @@
         </div>
     </main>
 
-    <script src="../js/api.js"></script>
-    <script src="../js/catalogo.js"></script>
-<script src="../js/reproductor.js"></script>
+    <script src="../js/api.js?v=20261202"></script>
+    <script src="../js/deezer.js?v=20261202"></script>
+    <script src="../js/reproductor.js?v=20261202"></script>
 
 <script>
-function buscarCancion(event) {
-    event.preventDefault();
-
-    let texto = document.getElementById("busqueda").value.toLowerCase();
-
-    for (let i = 0; i < catalogo.length; i++) {
-
-        if (catalogo[i].nombre.toLowerCase().includes(texto) ||
-            catalogo[i].artista.toLowerCase().includes(texto)) {
-
-            localStorage.setItem("cancionBuscada", i);
-            window.location.href = "reproductor.html";
-            return;
-        }
+// Si llega una cola (desde playlists o historial) se reproduce; si no, se prepara
+// la selección de ADA Music desde Deezer sin reproducir automáticamente.
+(async () => {
+    const guardada = leerColaGuardada();
+    if (guardada) {
+        reproducirCola(guardada.cola, guardada.inicioId, true);
+        return;
     }
-
-    
-}
+    nombreCancion.textContent = "Cargando desde Deezer…";
+    nombreArtista.textContent = "";
+    try {
+        const seleccion = await obtenerSeleccionAda();
+        if (seleccion.length === 0) throw new Error("Deezer no devolvió canciones.");
+        reproducirCola(seleccion, null, false);
+    } catch (error) {
+        nombreCancion.textContent = "No se pudo conectar con Deezer";
+        nombreArtista.textContent = "Recarga la página para intentar nuevamente.";
+    }
+})();
 </script>
 <div class="container"> 
     <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top border-secondary"> 
@@ -125,6 +126,6 @@ function buscarCancion(event) {
         
     </footer> 
 
-    <script src="../js/navbar.js"></script>
+    <script src="../js/navbar.js?v=20261202"></script>
 </body>
 </html>
