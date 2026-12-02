@@ -125,29 +125,6 @@
     </div>
 </div>
 <script src="../js/api.js"></script>
-<script src="../js/catalogo.js"></script>
-<script src="../js/reproductor.js"></script>
-
-<script>
-function buscarCancion(event) {
-    event.preventDefault();
-
-    let texto = document.getElementById("busqueda").value.toLowerCase();
-
-    for (let i = 0; i < catalogo.length; i++) {
-
-        if (catalogo[i].nombre.toLowerCase().includes(texto) ||
-            catalogo[i].artista.toLowerCase().includes(texto)) {
-
-            localStorage.setItem("cancionBuscada", i);
-            window.location.href = "reproductor.html";
-            return;
-        }
-    }
-
-    
-}
-</script>
 
 <div class="container my-5">     
     <div class="row p-4 pb-0 pe-lg-0 pt-lg-5 justify-content-center align-items-center text-center rounded-3 shadow-lg hero-ada"> 

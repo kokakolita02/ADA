@@ -23,16 +23,86 @@
         }
 
         /* Tarjetas del historial  */
-        #historial p {
+        .item-historial,
+        .estado-historial {
             background-color: #3d2673;
             border: 1px solid #5a3c9e;
-            padding: 15px;
+            padding: 12px 15px;
             margin-bottom: 10px;
             border-radius: 10px;
             color: #ffffff;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
+
+        .item-historial {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+        }
+
+        .item-historial:hover {
+            background-color: #47307f;
+        }
+
+        .item-historial img {
+            width: 56px;
+            height: 56px;
+            object-fit: cover;
+            border-radius: 8px;
+            background-color: #2b1b54;
+            flex-shrink: 0;
+        }
+
+        .item-historial .datos {
+            min-width: 0;
+            flex-grow: 1;
+        }
+
+        .item-historial .titulo {
+            font-weight: 600;
+            margin-bottom: 0;
+        }
+
+        .item-historial .detalle {
+            color: #bda6df;
+            font-size: 0.85rem;
+            margin-bottom: 0;
+        }
+
+        .btn-icono-historial {
+            background-color: #2b1b54;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            color: #d9cdf0;
+            flex-shrink: 0;
+        }
+
+        .btn-icono-historial:hover {
+            background-color: #7c2d82;
+            color: #ffffff;
+        }
+
+        .btn-morado {
+            background-color: #7c2d82;
+            border-color: #7c2d82;
+            color: #ffffff;
+        }
+
+        .btn-morado:hover {
+            background-color: #5e1c63;
+            border-color: #5e1c63;
+            color: #ffffff;
+        }
+
+        @media (max-width: 575.98px) {
+            .item-historial { gap: 0.6rem; padding: 10px; }
+            .item-historial img { width: 44px; height: 44px; }
+            .item-historial .fecha { display: none; }
+        }
     </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 
 
@@ -74,40 +144,22 @@
     <!-- HISTORIAL -->
     <div class="container px-4 py-5">
 
-        <h2 class="pb-2 border-bottom">Historial</h2>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+            <h2 class="mb-0">Historial</h2>
+            <div class="d-flex gap-2">
+                <button id="btnReproducirHistorial" type="button" class="btn btn-sm btn-morado" disabled>
+                    <i class="fa fa-play me-1"></i> Reproducir todo
+                </button>
+                <button id="btnBorrarHistorial" type="button" class="btn btn-sm btn-outline-light" disabled>
+                    <i class="fa fa-trash me-1"></i> Borrar historial
+                </button>
+            </div>
+        </div>
 
+        <div id="mensajeHistorial" class="alert d-none" role="status"></div>
         <div id="historial"></div>
 
     </div>
-
-
-    <script>
-
-        let historial = localStorage.getItem("historial");
-
-        if (historial == null || historial == "") {
-
-            document.getElementById("historial").innerHTML =
-            "<p>No has escuchado canciones todavía.</p>";
-
-        } else {
-
-            let canciones = historial.split(",");
-
-            for (let i = 0; i < canciones.length; i++) {
-
-                if (canciones[i] != "") {
-
-                    document.getElementById("historial").innerHTML +=
-                    "<p> " + canciones[i] + "</p>";
-
-                }
-
-            }
-
-        }
-
-    </script>
 
 <div class="container"> 
     <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top border-secondary"> 
@@ -131,7 +183,111 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../js/api.js"></script>
+<script src="../js/deezer.js"></script>
 <script src="../js/navbar.js"></script>
+
+<script>
+    // Historial guardado en MongoDB (GET /api/historial): una entrada por canción,
+    // con la fecha de la última reproducción y cuántas veces se escuchó.
+    const contenedorHistorial = document.getElementById("historial");
+    const mensajeHistorial = document.getElementById("mensajeHistorial");
+    const btnReproducirHistorial = document.getElementById("btnReproducirHistorial");
+    const btnBorrarHistorial = document.getElementById("btnBorrarHistorial");
+    let entradasHistorial = [];
+
+    function mostrarMensajeHistorial(texto, tipo) {
+        mensajeHistorial.className = "alert alert-" + tipo;
+        mensajeHistorial.textContent = texto;
+        setTimeout(() => mensajeHistorial.classList.add("d-none"), 3000);
+    }
+
+    function formatearFecha(fecha) {
+        return new Date(fecha).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function renderHistorial() {
+        const hay = entradasHistorial.length > 0;
+        btnReproducirHistorial.disabled = !hay;
+        btnBorrarHistorial.disabled = !hay;
+
+        if (!hay) {
+            contenedorHistorial.innerHTML = '<p class="estado-historial">No has escuchado canciones todavía. Ve al <a href="catalogo.html" class="link-light">Catálogo</a> para empezar.</p>';
+            return;
+        }
+
+        contenedorHistorial.innerHTML = entradasHistorial.map((e) => {
+            const c = e.cancion;
+            const veces = e.reproducciones > 1 ? " · " + e.reproducciones + " veces" : "";
+            return `
+                <div class="item-historial">
+                    <img src="${escaparHTML(c.portada || "../image/logochico.png")}" alt="Portada de ${escaparHTML(c.titulo)}"
+                         onerror="this.src='../image/logochico.png'">
+                    <div class="datos">
+                        <p class="titulo text-truncate">${escaparHTML(c.titulo)}</p>
+                        <p class="detalle text-truncate">${escaparHTML(c.artista)}${c.album ? " · " + escaparHTML(c.album) : ""}</p>
+                        <p class="detalle fecha">${formatearFecha(e.reproducidaEn)}${veces}</p>
+                    </div>
+                    <button class="btn-icono-historial" type="button" title="Reproducir" onclick="reproducirDesdeHistorial(${Number(c.id)})">
+                        <i class="fa fa-play"></i>
+                    </button>
+                    <button class="btn-icono-historial" type="button" title="Quitar del historial" onclick="quitarDelHistorial(${Number(c.id)})">
+                        <i class="fa fa-xmark"></i>
+                    </button>
+                </div>`;
+        }).join("");
+    }
+
+    async function cargarHistorial() {
+        contenedorHistorial.innerHTML = '<p class="estado-historial"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando tu historial…</p>';
+        try {
+            entradasHistorial = await apiFetch("/historial?limite=100");
+            renderHistorial();
+        } catch (error) {
+            contenedorHistorial.innerHTML = '<p class="estado-historial">No se pudo cargar el historial: ' + escaparHTML(error.message) + '</p>';
+        }
+    }
+
+    // Manda la cola del historial al catálogo, que es donde suena todo
+    function reproducirDesdeHistorial(idInicio) {
+        localStorage.setItem("colaReproduccion", JSON.stringify({
+            cola: entradasHistorial.map((e) => cancionParaGuardar(e.cancion)),
+            inicioId: idInicio
+        }));
+        window.location.href = "catalogo.html";
+    }
+
+    async function quitarDelHistorial(id) {
+        try {
+            await apiFetch("/historial/" + id, { method: "DELETE" });
+            entradasHistorial = entradasHistorial.filter((e) => e.cancion.id !== id);
+            renderHistorial();
+        } catch (error) {
+            mostrarMensajeHistorial(error.message, "danger");
+        }
+    }
+
+    btnReproducirHistorial.addEventListener("click", () => {
+        if (entradasHistorial.length > 0) reproducirDesdeHistorial(entradasHistorial[0].cancion.id);
+    });
+
+    btnBorrarHistorial.addEventListener("click", async () => {
+        if (!confirm("¿Borrar todo tu historial de reproducción?")) return;
+        btnBorrarHistorial.disabled = true;
+        try {
+            await apiFetch("/historial", { method: "DELETE" });
+            entradasHistorial = [];
+            renderHistorial();
+            mostrarMensajeHistorial("Historial borrado.", "success");
+        } catch (error) {
+            btnBorrarHistorial.disabled = false;
+            mostrarMensajeHistorial(error.message, "danger");
+        }
+    });
+
+    // El historial antiguo (solo nombres en localStorage) ya no se usa
+    localStorage.removeItem("historial");
+    if (obtenerToken()) cargarHistorial();
+</script>
 
 </body>
 </html>

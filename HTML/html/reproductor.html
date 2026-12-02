@@ -82,28 +82,29 @@
     </main>
 
     <script src="../js/api.js"></script>
-    <script src="../js/catalogo.js"></script>
-<script src="../js/reproductor.js"></script>
+    <script src="../js/deezer.js"></script>
+    <script src="../js/reproductor.js"></script>
 
 <script>
-function buscarCancion(event) {
-    event.preventDefault();
-
-    let texto = document.getElementById("busqueda").value.toLowerCase();
-
-    for (let i = 0; i < catalogo.length; i++) {
-
-        if (catalogo[i].nombre.toLowerCase().includes(texto) ||
-            catalogo[i].artista.toLowerCase().includes(texto)) {
-
-            localStorage.setItem("cancionBuscada", i);
-            window.location.href = "reproductor.html";
-            return;
-        }
+// Si llega una cola (desde playlists o historial) se reproduce; si no, se prepara
+// la selección de ADA Music desde Deezer sin reproducir automáticamente.
+(async () => {
+    const guardada = leerColaGuardada();
+    if (guardada) {
+        reproducirCola(guardada.cola, guardada.inicioId, true);
+        return;
     }
-
-    
-}
+    nombreCancion.textContent = "Cargando desde Deezer…";
+    nombreArtista.textContent = "";
+    try {
+        const seleccion = await obtenerSeleccionAda();
+        if (seleccion.length === 0) throw new Error("Deezer no devolvió canciones.");
+        reproducirCola(seleccion, null, false);
+    } catch (error) {
+        nombreCancion.textContent = "No se pudo conectar con Deezer";
+        nombreArtista.textContent = "Recarga la página para intentar nuevamente.";
+    }
+})();
 </script>
 <div class="container"> 
     <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top border-secondary"> 

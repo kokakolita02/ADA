@@ -13,12 +13,12 @@
     <link href="../css/catalogo.css" rel="stylesheet">
     <link href="../css/reproductor.css" rel="stylesheet">
 
-    <!-- 1) Primero nuestra función explorador() -->
-    <script src="../js/explorador.js"></script>
-
-    <!-- Scripts -->
+    <!-- 1) API propia (JWT) y conexión con Deezer (JSONP) -->
     <script src="../js/api.js"></script>
-    <script src="../js/catalogo.js"></script>
+    <script src="../js/deezer.js"></script>
+
+    <!-- 2) Nuestra función explorador() y el reproductor -->
+    <script src="../js/explorador.js"></script>
     <script src="../js/reproductor.js" defer></script>
 
     <!-- Función "¿Sugerir una canción?"  -->
@@ -78,7 +78,7 @@
         }
     </script>
 
-    <!-- 2) Después Alpine.js (con defer para que funcione) -->
+    <!-- 3) Después Alpine.js (con defer para que funcione) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
 </head>
 
@@ -134,8 +134,11 @@
             <div x-show="mostrarAyuda" x-cloak class="playlist-card-dark rounded-3 p-3 mb-4 text-white">
                 <h2 class="h5">¿Cómo usar el catálogo?</h2>
                 <ul class="mb-0 playlist-desc-secundario">
-                    <li>Escribe en el buscador para filtrar.</li>
-                    <li>Presiona <strong>Reproducir</strong> para escuchar una canción en el reproductor.</li>
+                    <li>Las <strong>canciones seleccionadas por ADA Music</strong> y el resto del catálogo vienen de Deezer.</li>
+                    <li>Escribe en el buscador para encontrar cualquier canción, artista o álbum de Deezer.</li>
+                    <li>Sin búsqueda, elige un género para ver sus éxitos del momento.</li>
+                    <li>Presiona <strong>Reproducir</strong> para escuchar el fragmento de 30 segundos.</li>
+                    <li>Con el botón <i class="fa fa-plus"></i> agregas o quitas la canción de tus playlists.</li>
                     <li>Con la flecha del reproductor la música sigue sonando en una barra mini al final de la página.</li>
                 </ul>
             </div>
@@ -207,47 +210,120 @@
             </div>
             <!-- FIN SUGERIR UNA CANCIÓN -->
 
-            <!-- buscador -->
-            <div class="mb-3">
-                <label for="buscador" class="form-label text-white">Buscar</label>
+            <!-- buscador: filtra la selección de ADA y busca en Deezer mientras se escribe -->
+            <div class="mb-4">
+                <label for="buscador" class="form-label text-white">Buscar en Deezer</label>
                 <input id="buscador" type="search" class="form-control form-control-lg"
-                    placeholder="Ej: Spinetta, rock, Bad Bunny…"
+                    placeholder="Ej: Spinetta, Bad Bunny, Madvillainy…"
+                    autocomplete="off"
                     x-model="busqueda"
-                    :disabled="cargando || error !== ''">
+                    @input="alEscribir()">
             </div>
 
-            <!-- estados -->
-            <div x-show="cargando" x-cloak class="estado-vacio-oscuro" role="status">
-                <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div> Cargando canciones…
-            </div>
+            <!-- aviso al agregar o quitar canciones de una playlist -->
+            <div x-show="aviso !== ''" x-cloak x-transition class="aviso-flotante alert shadow mb-0"
+                 :class="'alert-' + avisoTipo" role="status" x-text="aviso"></div>
 
-            <div x-show="error !== ''" x-cloak class="alert alert-danger" role="alert">
-                <span x-text="error"></span>
-            </div>
+            <!-- SECCIONES: "Canciones seleccionadas por ADA Music" y exploración de Deezer.
+                 Ambas usan la misma tarjeta y el mismo objeto de canción. -->
+            <template x-for="seccion in secciones" :key="seccion.clave">
+                <section class="mb-5" :aria-labelledby="'titulo-' + seccion.clave">
 
-            <!-- lista de canciones -->
-            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3 mb-5" x-show="!cargando && error === ''" x-cloak>
-                <template x-for="c in filtradas" :key="c.id">
-                    <div class="col">
-                        <div class="card shadow-sm h-100 playlist-card-dark">
-                            <img :src="c.portada" class="card-img-top" :alt="'Portada de ' + c.nombre">
-                            <div class="card-body text-light d-flex flex-column">
-                                <h2 class="h5 card-title fw-bold text-truncate" x-text="c.nombre"></h2>
-                                <p class="card-text playlist-desc-dark mb-2" x-text="c.artista"></p>
-                                <div class="d-flex justify-content-between align-items-center mt-auto">
-                                    <span class="badge btn-morado" x-text="c.genero"></span>
+                    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+                        <div>
+                            <h2 class="h3 fw-light text-white mb-1" :id="'titulo-' + seccion.clave">
+                                <i class="fa me-2" :class="seccion.icono" aria-hidden="true"></i><span x-text="seccion.titulo"></span>
+                            </h2>
+                            <p class="playlist-desc-secundario small mb-0" x-text="seccion.subtitulo"></p>
+                        </div>
 
-                                    <!-- Botón que activa el reproductor -->
-                                    <button type="button" class="btn btn-sm btn-morado"
-                                            x-show="puedeReproducir(c)" @click="reproducir(c)">
-                                        <i class="fa fa-play me-1"></i> Reproducir
-                                    </button>
-                                </div>
-                            </div>
+                        <!-- géneros (solo en la sección de Deezer y cuando no hay búsqueda) -->
+                        <select x-show="seccion.clave === 'deezer' && ultimaBusqueda === ''"
+                                class="form-select w-auto selector-genero" aria-label="Elegir género"
+                                @change="elegirGenero($event.target.value)">
+                            <option value="0" :selected="generoActual === 0">Todos los géneros</option>
+                            <template x-for="g in generos" :key="g.id">
+                                <option :value="g.id" x-text="g.nombre" :selected="g.id === generoActual"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <!-- estados -->
+                    <div x-show="seccion.cargando" class="estado-vacio-oscuro" role="status">
+                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div> Cargando canciones desde Deezer…
+                    </div>
+
+                    <!-- x-show va en el contenedor: d-flex de Bootstrap usa !important y le ganaría -->
+                    <div x-show="!seccion.cargando && seccion.error !== ''">
+                        <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                            <span x-text="seccion.error"></span>
+                            <button type="button" class="btn btn-sm btn-outline-danger" @click="seccion.reintentar()">
+                                <i class="fa fa-rotate-right me-1"></i> Reintentar
+                            </button>
                         </div>
                     </div>
-                </template>
-            </div>
+
+                    <div x-show="!seccion.cargando && seccion.error === '' && seccion.canciones.length === 0" class="estado-vacio-oscuro">
+                        <span x-text="seccion.vacio"></span>
+                    </div>
+
+                    <!-- tarjetas -->
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3"
+                         x-show="!seccion.cargando && seccion.error === '' && seccion.canciones.length > 0">
+                        <template x-for="c in seccion.canciones" :key="seccion.clave + '-' + c.id">
+                            <div class="col">
+                                <div class="card shadow-sm h-100 playlist-card-dark" :class="esActual(c) && 'tarjeta-sonando'">
+                                    <img :src="c.portada || '../image/logochico.png'" class="card-img-top" loading="lazy"
+                                         :alt="'Portada de ' + c.titulo" @error="$event.target.src = '../image/logochico.png'">
+                                    <div class="card-body text-light d-flex flex-column">
+                                        <h3 class="h5 card-title fw-bold text-truncate" x-text="c.titulo" :title="c.titulo"></h3>
+                                        <p class="card-text playlist-desc-dark mb-2" x-text="c.artista"></p>
+                                        <div class="d-flex justify-content-between align-items-center gap-2 mt-auto">
+                                            <span class="badge btn-morado text-truncate badge-album" x-text="c.album" :title="c.album"></span>
+
+                                            <div class="d-flex gap-2 flex-shrink-0">
+                                                <!-- Agregar o quitar de una playlist -->
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn btn-sm btn-outline-light"
+                                                            data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                                                            title="Agregar a playlist" :aria-label="'Agregar ' + c.titulo + ' a una playlist'">
+                                                        <i class="fa fa-plus" aria-hidden="true"></i>
+                                                    </button>
+                                                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow menu-playlists">
+                                                        <li><h6 class="dropdown-header">Tus playlists</h6></li>
+                                                        <li x-show="cargandoPlaylists"><span class="dropdown-item-text">Cargando…</span></li>
+                                                        <li x-show="!cargandoPlaylists && playlists.length === 0">
+                                                            <a class="dropdown-item" href="playlist.html">Crea tu primera playlist</a>
+                                                        </li>
+                                                        <template x-for="p in playlists" :key="p._id">
+                                                            <li>
+                                                                <button type="button" class="dropdown-item d-flex justify-content-between align-items-center gap-3"
+                                                                        :disabled="p.guardando" @click="alternarEnPlaylist(p, c)">
+                                                                    <span class="text-truncate" x-text="p.nombre"></span>
+                                                                    <i class="fa" :class="estaEnPlaylist(p, c) ? 'fa-check text-success' : 'fa-plus opacity-50'" aria-hidden="true"></i>
+                                                                </button>
+                                                            </li>
+                                                        </template>
+                                                    </ul>
+                                                </div>
+
+                                                <!-- Botón que activa el reproductor -->
+                                                <button type="button" class="btn btn-sm btn-morado" @click="reproducir(c, seccion.canciones)">
+                                                    <i class="fa me-1" :class="esActual(c) && reproduciendo ? 'fa-volume-high' : 'fa-play'" aria-hidden="true"></i> Reproducir
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </section>
+            </template>
+
+            <p class="playlist-desc-secundario small text-center mb-5">
+                Catálogo, portadas y fragmentos de 30 segundos provistos por la API pública de Deezer.
+            </p>
 
            
             <!-- REPRODUCTOR FLOTANTE  -->
@@ -310,7 +386,7 @@
                      @click="expandir()" @keydown.enter="expandir()">
                     <img :src="cancionActual?.portada" alt="" @error="$event.target.src = '../image/logochico.png'">
                     <div class="mini-textos">
-                        <p class="mini-titulo" x-text="cancionActual?.nombre"></p>
+                        <p class="mini-titulo" x-text="cancionActual?.titulo"></p>
                         <p class="mini-artista" x-text="cancionActual?.artista"></p>
                     </div>
                 </div>

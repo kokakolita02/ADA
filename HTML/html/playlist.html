@@ -159,21 +159,23 @@
 
     <!--  AGREGAR CANCIONES -->
     <div class="modal fade" id="modalAgregar" tabindex="-1" aria-labelledby="tituloModalAgregar" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="tituloModalAgregar">Agregar canción</h5>
+                    <h5 class="modal-title" id="tituloModalAgregar">Agregar canciones</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
                 <div class="modal-body">
-                    <label for="selectCancion" class="form-label">Elige una canción del catálogo</label>
-                    <select id="selectCancion" class="form-select"></select>
+                    <label for="buscarParaAgregar" class="form-label">Busca una canción en Deezer</label>
+                    <input id="buscarParaAgregar" type="search" class="form-control mb-2" autocomplete="off"
+                           placeholder="Título, artista o álbum…">
+                    <p id="estadoAgregar" class="small playlist-desc-secundario mb-3" role="status"></p>
+                    <div id="resultadosAgregar"></div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button id="btnConfirmarAgregar" type="button" class="btn btn-morado">Agregar</button>
+                    <button type="button" class="btn btn-morado" data-bs-dismiss="modal">Listo</button>
                 </div>
             </div>
         </div>
@@ -181,29 +183,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../js/api.js"></script>
-    <script src="../js/catalogo.js"></script>
+    <script src="../js/deezer.js"></script>
     <script src="../js/playlist.js"></script>
-
-    <script>
-    // Búsqueda del header
-    function buscarCancion(event) {
-        event.preventDefault();
-
-        let texto = document.getElementById("busqueda").value.toLowerCase();
-
-        for (let i = 0; i < catalogo.length; i++) {
-            if (catalogo[i].nombre.toLowerCase().includes(texto) ||
-                catalogo[i].artista.toLowerCase().includes(texto)) {
-
-                localStorage.setItem("cancionBuscada", i);
-                window.location.href = "reproductor.html";
-                return;
-            }
-        }
-
-        mostrarMensaje("No se encontraron resultados para \"" + texto + "\".", "warning");
-    }
-    </script>
 
     <script src="../js/navbar.js"></script>
 

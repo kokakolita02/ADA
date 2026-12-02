@@ -1,5 +1,6 @@
 // Las playlists se guardan en MongoDB a través de la API (/api/playlists).
 // Cada solicitud lleva el JWT (ver api.js) y el servidor solo devuelve las del usuario.
+// Las canciones son objetos de Deezer: { id, titulo, artista, album, portada, portadaGrande, preview }
 let playlists = [];
 let idPlaylistAbierta = null;
 let guardando = false;
@@ -21,12 +22,15 @@ const inputDescripcion = document.getElementById("inputDescripcion");
 const errorNombre = document.getElementById("errorNombre");
 const btnSubmitCrear = formCrear.querySelector('button[type="submit"]');
 
-const selectCancion = document.getElementById("selectCancion");
-const btnConfirmarAgregar = document.getElementById("btnConfirmarAgregar");
+const inputBuscarAgregar = document.getElementById("buscarParaAgregar");
+const estadoAgregar = document.getElementById("estadoAgregar");
+const resultadosAgregar = document.getElementById("resultadosAgregar");
 const btnEliminarPlaylist = document.getElementById("btnEliminarPlaylist");
 
 const modalCrear = new bootstrap.Modal(document.getElementById("modalCrear"));
 const modalAgregar = new bootstrap.Modal(document.getElementById("modalAgregar"));
+
+const PORTADA_POR_DEFECTO = "../image/logochico.png";
 
 function mostrarCargando(texto) {
     contenedorPlaylists.innerHTML = `<div class="col-12"><div class="estado-vacio-oscuro">
@@ -52,6 +56,12 @@ async function cargarPlaylists() {
     try {
         playlists = await apiFetch("/playlists");
         renderListado();
+        // Playlists antiguas pueden tener canciones sin portada: se completan con Deezer
+        const todas = playlists.flatMap((p) => p.canciones);
+        if (todas.some((c) => !c.portada)) {
+            await completarCanciones(todas);
+            if (idPlaylistAbierta) renderDetalle(); else renderListado();
+        }
     } catch (error) {
         contenedorPlaylists.innerHTML = `<div class="col-12"><div class="alert alert-danger mb-0">
                 No se pudieron cargar las playlists: ${escaparHTML(error.message)}
@@ -76,9 +86,8 @@ function mostrarMensaje(texto, tipo) {
     setTimeout(() => mensaje.classList.add("d-none"), 3000);
 }
 
-// Algunas canciones guardadas podrían no existir en el catálogo
-function cancionesExistentes(playlist) {
-    return playlist.canciones.filter((indice) => catalogo[indice] !== undefined);
+function portadaDe(c) {
+    return escaparHTML((c && c.portada) || PORTADA_POR_DEFECTO);
 }
 
 function renderListado() {
@@ -90,16 +99,14 @@ function renderListado() {
     }
 
     contenedorPlaylists.innerHTML = playlists.map((p) => {
-        const canciones = cancionesExistentes(p);
-        const portada = canciones.length > 0 ? catalogo[canciones[0]].portada : "../image/logochico.png";
         const nombre = escaparHTML(p.nombre);
         const icono = p.tipo === "favoritos" ? '<i class="fa-solid fa-heart me-1"></i>' : "";
 
         return `
             <div class="col">
                 <div class="card shadow-sm h-100 playlist-card-dark">
-                    <img src="${portada}" class="card-img-top" alt="Portada de ${nombre}"
-                         onerror="this.src='../image/logochico.png'">
+                    <img src="${portadaDe(p.canciones[0])}" class="card-img-top" alt="Portada de ${nombre}"
+                         onerror="this.src='${PORTADA_POR_DEFECTO}'">
                     <div class="card-body text-light">
                         <h5 class="card-title fw-bold text-truncate">${icono}${nombre}</h5>
                         <p class="card-text playlist-desc-dark">${escaparHTML(p.descripcion || "Sin descripción")}</p>
@@ -110,7 +117,7 @@ function renderListado() {
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-light" onclick="abrirPlaylist('${p._id}')">Editar</button>
                             </div>
-                            <small class="playlist-desc-secundario">${canciones.length} canciones</small>
+                            <small class="playlist-desc-secundario">${p.canciones.length} canciones</small>
                         </div>
                     </div>
                 </div>
@@ -132,71 +139,75 @@ function volverAlListado() {
     renderListado();
 }
 
+// Fila de una canción (se usa en el detalle y en el modal de agregar)
+function filaCancion(c, numero, botones) {
+    return `
+        <div class="fila-cancion">
+            ${numero !== null ? `<span class="fw-bold playlist-desc-secundario">${numero}</span>` : ""}
+            <img class="mini-portada" src="${portadaDe(c)}" alt="Portada de ${escaparHTML(c.titulo)}" onerror="this.src='${PORTADA_POR_DEFECTO}'">
+            <div class="cancion-datos">
+                <p class="cancion-titulo text-truncate">${escaparHTML(c.titulo)}</p>
+                <p class="cancion-artista text-truncate">${escaparHTML(c.artista)}${c.album ? " · " + escaparHTML(c.album) : ""}</p>
+            </div>
+            ${botones}
+        </div>`;
+}
+
 function renderDetalle() {
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
     if (!playlist) {
         volverAlListado();
         return;
     }
-    const canciones = cancionesExistentes(playlist);
 
     detalleNombre.textContent = playlist.nombre;
     detalleDescripcion.textContent = playlist.descripcion || "Sin descripción";
-    detalleTotal.textContent = canciones.length + " canciones";
+    detalleTotal.textContent = playlist.canciones.length + " canciones";
     // La playlist de favoritos se maneja desde el corazón del reproductor
     btnEliminarPlaylist.classList.toggle("d-none", playlist.tipo === "favoritos");
 
-    if (canciones.length === 0) {
+    if (playlist.canciones.length === 0) {
         contenedorCanciones.innerHTML = `<div class="estado-vacio-oscuro">
                 <p class="mb-0">Vacía por ahora. Usa "Agregar canciones".</p>
             </div>`;
         return;
     }
 
-    contenedorCanciones.innerHTML = canciones.map((indice, i) => {
-        const c = catalogo[indice];
-        return `
-            <div class="fila-cancion">
-                <span class="fw-bold playlist-desc-secundario">${i + 1}</span>
-                <img class="mini-portada" src="${c.portada}" alt="Portada de ${c.nombre}" onerror="this.src='../image/logochico.png'">
-                <div class="cancion-datos">
-                    <p class="cancion-titulo text-truncate">${c.nombre}</p>
-                    <p class="cancion-artista text-truncate">${c.artista}</p>
-                </div>
-                <button class="btn-icono" type="button" title="Reproducir" onclick="reproducirCancion(${indice})">
-                    <i class="fa fa-play"></i>
-                </button>
-                <button class="btn-icono" type="button" title="Quitar de la playlist" onclick="quitarCancion(${indice})">
-                    <i class="fa fa-xmark"></i>
-                </button>
-            </div>`;
-    }).join("");
+    contenedorCanciones.innerHTML = playlist.canciones.map((c, i) => filaCancion(c, i + 1, `
+        <button class="btn-icono" type="button" title="Reproducir" onclick="reproducirCancion(${Number(c.id)})">
+            <i class="fa fa-play"></i>
+        </button>
+        <button class="btn-icono" type="button" title="Quitar de la playlist" onclick="quitarCancion(${Number(c.id)})">
+            <i class="fa fa-xmark"></i>
+        </button>`)).join("");
 }
 
-// Guarda la cola en localStorage y manda al catálogo, que es donde suena todo
+// Guarda la cola y manda al catálogo, que es donde suena todo
 // (la cola es solo un dato temporal de navegación, no un dato privado del usuario)
-function enviarACatalogo(cola, inicio) {
-    localStorage.setItem("colaReproduccion", JSON.stringify({ cola: cola, inicio: inicio }));
+function enviarACatalogo(canciones, idInicio) {
+    localStorage.setItem("colaReproduccion", JSON.stringify({
+        cola: canciones.map(cancionParaGuardar),
+        inicioId: idInicio
+    }));
     window.location.href = "catalogo.html";
 }
 
 // Suena la canción y después siguen las de la playlist
-function reproducirCancion(indice) {
+function reproducirCancion(id) {
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
-    enviarACatalogo(cancionesExistentes(playlist), indice);
+    enviarACatalogo(playlist.canciones, id);
 }
 
 // Reproduce la playlist desde la primera canción
 function reproducirPlaylist(id) {
     const playlist = buscarPlaylistPorId(id);
-    const canciones = cancionesExistentes(playlist);
 
-    if (canciones.length === 0) {
+    if (playlist.canciones.length === 0) {
         mostrarMensaje("Esa playlist está vacía, agrégale canciones primero.", "warning");
         return;
     }
 
-    enviarACatalogo(canciones, canciones[0]);
+    enviarACatalogo(playlist.canciones, playlist.canciones[0].id);
 }
 
 async function eliminarPlaylist() {
@@ -259,67 +270,108 @@ formCrear.addEventListener("submit", async (evento) => {
 
 inputNombre.addEventListener("input", () => inputNombre.classList.remove("is-invalid"));
 
-function abrirModalAgregar() {
-    // Llena el "select" de la pagina con las canciones del catálogo que todavía no están en esta playlist
-    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
-
-    selectCancion.innerHTML = "";
-
-    catalogo.forEach((c, indice) => {
-        if (!playlist.canciones.includes(indice)) {
-            const opcion = document.createElement("option");
-            opcion.value = indice;
-            opcion.textContent = c.nombre + " - " + c.artista;
-            selectCancion.appendChild(opcion);
-        }
-    });
-
-    if (selectCancion.options.length === 0) {
-        selectCancion.innerHTML = `<option value="">Ya agregaste todas las canciones</option>`;
-    }
-
-    modalAgregar.show();
-}
-
 // Envía la nueva lista de canciones al servidor
 async function guardarCanciones(playlist, canciones) {
     const actualizada = await apiFetch("/playlists/" + playlist._id, {
         method: "PUT",
-        body: { canciones }
+        body: { canciones: canciones.map(cancionParaGuardar) }
     });
     actualizarLocal(actualizada);
     renderDetalle();
 }
 
-async function agregarCancionSeleccionada() {
-    const indice = selectCancion.value;
-    if (indice === "" || guardando) return;
-
+async function quitarCancion(id) {
+    if (guardando) return;
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    const cancion = playlist.canciones.find((c) => c.id === id);
     guardando = true;
-    botonCargando(btnConfirmarAgregar, true, "Agregando…");
     try {
-        await guardarCanciones(playlist, [...playlist.canciones, Number(indice)]);
-        modalAgregar.hide();
-        mostrarMensaje(`Se agregó "${catalogo[indice].nombre}" a la playlist.`, "success");
+        await guardarCanciones(playlist, playlist.canciones.filter((c) => c.id !== id));
+        mostrarMensaje(`Se quitó "${cancion ? cancion.titulo : "la canción"}" de la playlist.`, "success");
     } catch (error) {
-        modalAgregar.hide();
         mostrarMensaje(error.message, "danger");
     } finally {
         guardando = false;
-        botonCargando(btnConfirmarAgregar, false);
     }
 }
 
-async function quitarCancion(indice) {
+// ---------- Modal "Agregar canciones": busca en Deezer ----------
+let resultadosModal = [];
+let seleccionAdaCache = null;
+let temporizadorModal = null;
+let busquedaModalEnCurso = 0;
+
+function renderResultadosModal() {
+    const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    if (!playlist) return;
+    resultadosAgregar.innerHTML = resultadosModal.map((c) => {
+        const esta = playlist.canciones.some((x) => x.id === c.id);
+        return filaCancion(c, null, `
+            <button class="btn btn-sm ${esta ? "btn-outline-light" : "btn-morado"} flex-shrink-0" type="button"
+                    onclick="alternarDesdeModal(${Number(c.id)})">
+                <i class="fa ${esta ? "fa-check" : "fa-plus"} me-1"></i>${esta ? "Agregada" : "Agregar"}
+            </button>`);
+    }).join("");
+}
+
+async function buscarEnModal(texto) {
+    const miBusqueda = ++busquedaModalEnCurso;
+    estadoAgregar.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Buscando en Deezer…';
+    try {
+        let canciones;
+        if (texto === "") {
+            if (!seleccionAdaCache) seleccionAdaCache = await obtenerSeleccionAda();
+            canciones = seleccionAdaCache;
+        } else {
+            canciones = await buscarCanciones(texto, 20);
+        }
+        if (miBusqueda !== busquedaModalEnCurso) return;
+        resultadosModal = canciones;
+        estadoAgregar.textContent = texto === ""
+            ? "Canciones seleccionadas por ADA Music. Escribe para buscar en todo Deezer."
+            : (canciones.length ? `${canciones.length} resultados en Deezer.` : "Deezer no encontró canciones para tu búsqueda.");
+        renderResultadosModal();
+    } catch (error) {
+        if (miBusqueda !== busquedaModalEnCurso) return;
+        resultadosModal = [];
+        resultadosAgregar.innerHTML = "";
+        estadoAgregar.textContent = "No se pudo conectar con Deezer: " + error.message;
+    }
+}
+
+function abrirModalAgregar() {
+    inputBuscarAgregar.value = "";
+    resultadosAgregar.innerHTML = "";
+    modalAgregar.show();
+    buscarEnModal("");
+}
+
+inputBuscarAgregar.addEventListener("input", () => {
+    clearTimeout(temporizadorModal);
+    const texto = inputBuscarAgregar.value.trim();
+    if (texto.length === 1) return;
+    temporizadorModal = setTimeout(() => buscarEnModal(texto), 400);
+});
+
+// Agrega la canción a la playlist abierta, o la quita si ya estaba
+async function alternarDesdeModal(id) {
     if (guardando) return;
     const playlist = buscarPlaylistPorId(idPlaylistAbierta);
+    const cancion = resultadosModal.find((c) => c.id === id);
+    if (!playlist || !cancion) return;
+
+    const esta = playlist.canciones.some((c) => c.id === id);
     guardando = true;
     try {
-        await guardarCanciones(playlist, playlist.canciones.filter((i) => i !== indice));
-        mostrarMensaje(`Se quitó "${catalogo[indice].nombre}" de la playlist.`, "success");
+        await guardarCanciones(playlist, esta
+            ? playlist.canciones.filter((c) => c.id !== id)
+            : [...playlist.canciones, cancion]);
+        renderResultadosModal();
+        estadoAgregar.textContent = esta
+            ? `Se quitó "${cancion.titulo}" de la playlist.`
+            : `Se agregó "${cancion.titulo}" a la playlist.`;
     } catch (error) {
-        mostrarMensaje(error.message, "danger");
+        estadoAgregar.textContent = "No se pudo guardar: " + error.message;
     } finally {
         guardando = false;
     }
@@ -329,6 +381,5 @@ document.getElementById("btnVolver").addEventListener("click", volverAlListado);
 document.getElementById("btnReproducirPlaylist").addEventListener("click", () => reproducirPlaylist(idPlaylistAbierta));
 btnEliminarPlaylist.addEventListener("click", eliminarPlaylist);
 document.getElementById("btnAgregarCanciones").addEventListener("click", abrirModalAgregar);
-btnConfirmarAgregar.addEventListener("click", agregarCancionSeleccionada);
 
 cargarPlaylists();
