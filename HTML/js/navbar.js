@@ -50,8 +50,21 @@ function agregarEnlacePerfil() {
     const items = document.createElement('template');
     items.innerHTML = `
         <li><a class="dropdown-item${enPerfil ? ' active' : ''}" href="perfil.html">Mi perfil</a></li>
+        <li><button type="button" class="dropdown-item" id="btnFondoAnimado"></button></li>
         <li><hr class="dropdown-divider"></li>`;
     menu.insertBefore(items.content, menu.firstChild);
+
+    // Pausar o activar el fondo animado (fondo-musical.js escucha el evento ada:fondo)
+    const btnFondo = document.getElementById('btnFondoAnimado');
+    const pausado = () => localStorage.getItem('adaFondo') === 'pausado';
+    const pintar = () => { btnFondo.textContent = pausado() ? 'Activar fondo animado' : 'Pausar fondo animado'; };
+    btnFondo.addEventListener('click', () => {
+        if (pausado()) localStorage.removeItem('adaFondo');
+        else localStorage.setItem('adaFondo', 'pausado');
+        pintar();
+        document.dispatchEvent(new CustomEvent('ada:fondo'));
+    });
+    pintar();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

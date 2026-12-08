@@ -10,20 +10,29 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
     <!-- CSS propios: catálogo, reproductor y mini reproductor (compartido) -->
-    <link href="../css/catalogo.css?v=2026120203" rel="stylesheet">
-    <link href="../css/reproductor.css?v=2026120203" rel="stylesheet">
-    <link href="../css/mini-reproductor.css?v=2026120203" rel="stylesheet">
+    <link href="../css/catalogo.css?v=20261207" rel="stylesheet">
+    <link href="../css/reproductor.css?v=20261207" rel="stylesheet">
+    <link href="../css/mini-reproductor.css?v=20261207" rel="stylesheet">
 
     <!-- 1) API propia (JWT) y conexión con Deezer (JSONP) -->
-    <script src="../js/api.js?v=2026120203"></script>
-    <script src="../js/deezer.js?v=2026120203"></script>
+    <script src="../js/api.js?v=20261207"></script>
+    <script src="../js/deezer.js?v=20261207"></script>
 
     <!-- 2) Nuestra función explorador() y el reproductor -->
-    <script src="../js/explorador.js?v=2026120203"></script>
-    <script src="../js/reproductor.js?v=2026120203" defer></script>
+    <script src="../js/explorador.js?v=20261207"></script>
+    <script src="../js/analizador.js?v=20261207"></script>
+    <script src="../js/reproductor.js?v=20261207" defer></script>
 
     <!-- 3) Después Alpine.js (con defer para que funcione) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+
+    <!-- Tipografía, tema visual compartido (va al final para aplicarse sobre el resto) y fondo 3D -->
+    <meta name="theme-color" content="#1e123a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="../css/tema.css?v=20261207" rel="stylesheet">
+    <script type="module" src="../js/fondo-musical.js?v=20261207"></script>
 </head>
 
 <body>
@@ -151,7 +160,7 @@
                         <template x-for="c in seccion.canciones" :key="seccion.clave + '-' + c.id">
                             <div class="col">
                                 <div class="card shadow-sm h-100 playlist-card-dark" :class="esActual(c) && 'tarjeta-sonando'">
-                                    <img :src="c.portada || '../image/logochico.png'" class="card-img-top" loading="lazy"
+                                    <img :src="c.portadaGrande || c.portada || '../image/logochico.png'" class="card-img-top" loading="lazy"
                                          :alt="'Portada de ' + c.titulo" @error="$event.target.src = '../image/logochico.png'">
                                     <div class="card-body text-light d-flex flex-column">
                                         <h3 class="h5 card-title fw-bold text-truncate" x-text="c.titulo" :title="c.titulo"></h3>
@@ -332,6 +341,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../js/navbar.js?v=2026120203"></script>
+    <script src="../js/navbar.js?v=20261207"></script>
 </body>
 </html>
