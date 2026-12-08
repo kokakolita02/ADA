@@ -10,18 +10,19 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
     <!-- CSS propios: catálogo, reproductor y mini reproductor (compartido) -->
-    <link href="../css/catalogo.css?v=20261207" rel="stylesheet">
-    <link href="../css/reproductor.css?v=20261207" rel="stylesheet">
-    <link href="../css/mini-reproductor.css?v=20261207" rel="stylesheet">
+    <link href="../css/catalogo.css?v=2026120702" rel="stylesheet">
+    <link href="../css/reproductor.css?v=2026120702" rel="stylesheet">
+    <link href="../css/mini-reproductor.css?v=2026120702" rel="stylesheet">
 
     <!-- 1) API propia (JWT) y conexión con Deezer (JSONP) -->
-    <script src="../js/api.js?v=20261207"></script>
-    <script src="../js/deezer.js?v=20261207"></script>
+    <script src="../js/api.js?v=2026120702"></script>
+    <script src="../js/deezer.js?v=2026120702"></script>
 
     <!-- 2) Nuestra función explorador() y el reproductor -->
-    <script src="../js/explorador.js?v=20261207"></script>
-    <script src="../js/analizador.js?v=20261207"></script>
-    <script src="../js/reproductor.js?v=20261207" defer></script>
+    <script src="../js/explorador.js?v=2026120702"></script>
+    <script src="../js/analizador.js?v=2026120702"></script>
+    <script src="../js/reproductor.js?v=2026120702" defer></script>
+    <script src="../js/ambiente.js?v=2026120702" defer></script>
 
     <!-- 3) Después Alpine.js (con defer para que funcione) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
@@ -31,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="../css/tema.css?v=20261207" rel="stylesheet">
-    <script type="module" src="../js/fondo-musical.js?v=20261207"></script>
+    <link href="../css/tema.css?v=2026120702" rel="stylesheet">
+    <script type="module" src="../js/fondo-musical.js?v=2026120702"></script>
 </head>
 
 <body>
@@ -136,8 +137,19 @@
                     </div>
 
                     <!-- estados -->
-                    <div x-show="seccion.cargando" class="estado-vacio-oscuro" role="status">
-                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div> Cargando canciones…
+                    <div x-show="seccion.cargando">
+                        <span class="visually-hidden" role="status">Cargando canciones…</span>
+                        <!-- siluetas con la forma de las tarjetas -->
+                        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3" aria-hidden="true">
+                            <template x-for="i in 6" :key="i">
+                                <div class="col">
+                                    <div class="card h-100 playlist-card-dark silueta">
+                                        <div class="card-img-top"></div>
+                                        <div class="card-body"><span class="linea w-75"></span><span class="linea w-50"></span><span class="linea corta"></span></div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
                     </div>
 
                     <!-- x-show va en el contenedor: d-flex de Bootstrap usa !important y le ganaría -->
@@ -223,6 +235,12 @@
                         <i class="fa fa-chevron-down" aria-hidden="true"></i>
                     </button>
 
+                    <!-- Portada, título y fondo musical a pantalla completa (ambiente.js) -->
+                    <button id="btnInmersivo" type="button" class="btn btn-link text-white position-absolute top-0 start-0 m-2 fs-5"
+                            aria-label="Modo inmersivo" title="Modo inmersivo">
+                        <i class="fa fa-expand" aria-hidden="true"></i>
+                    </button>
+
                     <!-- Portada y datos de la canción (los llena reproductor.js) -->
                     <img id="portada" class="portada mb-3" src="" alt="Portada de la canción">
                     <h2 id="nombreCancion" class="h4 mb-1">Nombre de la canción</h2>
@@ -232,14 +250,14 @@
                     <audio id="audio"></audio>
 
                     <!-- Barra de progreso -->
-                    <div class="d-flex align-items-center gap-2 mb-3">
+                    <div class="controles-inmersivo d-flex align-items-center gap-2 mb-3">
                         <span id="tiempoActual" class="tiempo">0:00</span>
                         <input type="range" id="barraProgreso" class="form-range flex-grow-1" value="0" min="0" max="100">
                         <span id="tiempoTotal" class="tiempo">0:00</span>
                     </div>
 
                     <!-- botones -->
-                    <div class="d-flex justify-content-center align-items-center gap-4">
+                    <div class="controles-inmersivo d-flex justify-content-center align-items-center gap-4">
                         <button id="btnAnterior" class="btn-control" type="button" aria-label="Canción anterior">
                             <i class="fa fa-step-backward" aria-hidden="true"></i>
                         </button>
@@ -252,7 +270,7 @@
                     </div>
 
                     <!-- Repetir y favorito -->
-                    <div class="d-flex justify-content-center align-items-center gap-4 mt-3">
+                    <div class="fuera-inmersivo d-flex justify-content-center align-items-center gap-4 mt-3">
                         <button id="btnRepetir" class="btn-favorito btn-repetir" type="button" aria-label="Repetir">
                             <i class="fa fa-repeat" aria-hidden="true"></i><span id="indicadorRepetirUna" class="indicador-una" hidden>1</span>
                         </button>
@@ -262,14 +280,14 @@
                     </div>
 
                     <!-- Volumen -->
-                    <div class="d-flex justify-content-center align-items-center gap-2 mt-3 control-volumen">
+                    <div class="fuera-inmersivo d-flex justify-content-center align-items-center gap-2 mt-3 control-volumen">
                         <button id="btnSilencio" class="btn-favorito" type="button" aria-label="Silenciar">
                             <i id="iconoVolumen" class="fa fa-volume-high" aria-hidden="true"></i>
                         </button>
                         <input id="volumen" type="range" class="form-range flex-grow-1" min="0" max="100" value="100" aria-label="Volumen">
                     </div>
 
-                    <p class="small text-white-50 mt-3 mb-0">Barra espaciadora: reproducir / pausar</p>
+                    <p class="fuera-inmersivo small text-white-50 mt-3 mb-0">Barra espaciadora: reproducir / pausar</p>
 
                 </div>
             </div>
@@ -341,6 +359,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../js/navbar.js?v=20261207"></script>
+    <script src="../js/navbar.js?v=2026120702"></script>
 </body>
 </html>
