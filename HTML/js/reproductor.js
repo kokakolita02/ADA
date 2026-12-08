@@ -332,8 +332,15 @@ function pintarRepetir() {
 
 function aplicarVolumen() {
     if (!audio) return;
-    audio.volume = preferencias.volumen;
-    audio.muted = preferencias.silenciado;
+    if (window.AnalizadorAda && AnalizadorAda.conectado()) {
+        // El volumen se aplica después del analizador para que el fondo reaccione igual
+        audio.volume = 1;
+        audio.muted = false;
+        AnalizadorAda.volumen(preferencias.silenciado ? 0 : preferencias.volumen);
+    } else {
+        audio.volume = preferencias.volumen;
+        audio.muted = preferencias.silenciado;
+    }
     if (controlVolumen) controlVolumen.value = Math.round((preferencias.silenciado ? 0 : preferencias.volumen) * 100);
     if (iconoVolumen) {
         const nivel = preferencias.silenciado ? 0 : preferencias.volumen;
@@ -370,6 +377,9 @@ if (audio) {
     localStorage.removeItem("historial");
     localStorage.removeItem("sugerencias"); // el formulario de sugerencias ya no existe
 
+    // Análisis de frecuencias para el fondo musical (antes de asignar cualquier src)
+    if (window.AnalizadorAda) AnalizadorAda.preparar(audio, aplicarVolumen);
+
     btnPlayPause.addEventListener("click", reproducirPausar);
     btnAnterior.addEventListener("click", cancionAnterior);
     btnSiguiente.addEventListener("click", cancionSiguiente);
@@ -398,6 +408,7 @@ if (audio) {
         iconoPlayPause.classList.remove("fa-play");
         iconoPlayPause.classList.add("fa-pause");
         btnPlayPause.setAttribute("aria-label", "Pausar");
+        if (window.AnalizadorAda) AnalizadorAda.activar();
         guardarEstado();
     });
 
@@ -435,15 +446,17 @@ if (audio) {
 
     audio.addEventListener("ended", alTerminar);
 
-    // Si el enlace venció mientras estaba cargado, se pide uno nuevo y se reintenta una vez
+    // Si el enlace venció mientras estaba cargado, se pide uno nuevo. Si vuelve a fallar,
+    // se intenta por última vez sin analizar el audio (por si ese servidor no permite CORS)
     audio.addEventListener("error", async () => {
         const c = cancionActual;
         if (!c || !audio.getAttribute("src")) return;
-        if (c.reintentado) {
+        c.reintentos = (c.reintentos || 0) + 1;
+        if (c.reintentos > 2) {
             console.error("Error cargando el audio:", audio.src);
             return;
         }
-        c.reintentado = true;
+        if (c.reintentos === 2 && window.AnalizadorAda) AnalizadorAda.renunciar();
         c.preview = "";
         await cargarPosicion(posicion, true);
     });

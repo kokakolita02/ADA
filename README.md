@@ -48,6 +48,8 @@ ADA/
     │   ├── api.js             apiFetch(): agrega Authorization: Bearer <token> y maneja los 401
     │   ├── app.js             Alpine.js para registro e inicio de sesión
     │   ├── navbar.js          Exige sesión, valida el token con /api/perfil, muestra nombre/foto y "Mi perfil"
+    │   ├── analizador.js      Web Audio API: frecuencias y forma de onda de la canción que suena
+    │   ├── fondo-musical.js   Fondo 3D con Three.js que reacciona a la música
     │   ├── deezer.js          Conexión con Deezer por JSONP, selección de ADA, artistas y objeto canción
     │   ├── explorador.js      Catálogo (Alpine.js): selección de ADA, búsqueda, géneros, artistas y "agregar a playlist"
     │   ├── reproductor.js     Reproductor: cola, repetir, volumen, barra espaciadora, favoritos, historial
@@ -55,7 +57,7 @@ ADA/
     │   ├── mini-reproductor.js Barra inferior de reproducción para menú, playlists, historial y perfil
     │   ├── playlist.js        CRUD de playlists: crear, renombrar, reordenar, agregar desde Deezer
     │   └── perfil.js          Alpine.js de perfil.html: nombre y foto (recortada a 256x256 en el navegador)
-    ├── css/               catalogo, menu, playlist, reproductor, index y mini-reproductor (compartido)
+    ├── css/               catalogo, menu, playlist, reproductor, index, mini-reproductor y tema (estilo común a todas las páginas)
     └── image/
 ```
 
@@ -161,6 +163,22 @@ Si el token falta, es inválido o venció, todas responden **401**. La autorizac
 - El enlace `preview` de Deezer **vence a los ~15 minutos** (`exp=` en la URL). Se guarda igual, pero antes de reproducir `asegurarPreview()` revisa si está vencido y, si lo está, pide uno nuevo a `/track/{id}`. Si el audio falla mientras suena, se renueva y se reintenta una vez.
 - Las playlists antiguas que guardaban índices del catálogo local (0–14) se convierten automáticamente al iniciar la API (`migrarPlaylistsAntiguas`), y el frontend completa con Deezer la portada que les falta.
 - El historial se registra cuando la canción realmente empieza a sonar (evento `playing`), una sola vez por cada carga, y el servidor mantiene una entrada por canción.
+
+## Fondo musical con Three.js
+
+El fondo de todas las páginas es una escena de Three.js que se mueve con el sonido real de la canción, no con una animación grabada:
+
+```
+<audio> (preview)  →  AnalyserNode (FFT de 2048)  →  GainNode (volumen)  →  parlantes
+                              │
+                              └→  fondo-musical.js: 64 bandas de frecuencia + forma de onda  →  Three.js
+```
+
+- **Terreno de frecuencias:** cada línea es el espectro de un instante; la más cercana es el presente y las demás se alejan. Los graves van al centro y los agudos a los lados, en escala logarítmica (40 Hz a 12 kHz).
+- **Osciloscopio:** la onda del horizonte es la forma de onda del audio. Sin música queda un oscilador suave en reposo.
+- **CORS:** los MP3 vienen de otro dominio. Se cargan con `crossOrigin = "anonymous"` y el servidor de audio responde `Access-Control-Allow-Origin: *`; sin eso el navegador no permite leer las frecuencias.
+- **Reproducción automática:** los navegadores suspenden Web Audio hasta que la persona interactúa. El audio se conecta al analizador solo cuando el contexto está activo, para que la música nunca quede muda al cambiar de página.
+- **Rendimiento y accesibilidad:** 30 cuadros por segundo en teléfonos y en reposo, se detiene con la pestaña oculta, baja la resolución si el equipo es lento, respeta "reducir movimiento" del sistema y se puede pausar desde el menú de usuario. Si no hay WebGL o no carga Three.js, queda un degradado y el sitio funciona igual.
 
 ## Flujo de JWT
 
@@ -303,6 +321,9 @@ Abrir http://54.221.86.111, registrarse, iniciar sesión, crear una playlist, ag
 | 3 | Token vencido (firmado con `expiresIn: '1s'`) | ✅ 401 |
 | 4 | Segundo usuario no ve las playlists del primero | ✅ B solo ve su playlist "Favoritos" |
 | 4 | PUT/DELETE sobre una playlist de otro usuario | ✅ 404 en ambos; la playlist de A no se modifica |
+| 2 | `GET`, `POST` y `DELETE /api/historial` sin token, y `GET` con token inválido | ✅ 401 |
+| 5 | Historial: volver a escuchar una canción | ✅ una sola entrada, aumenta el contador |
+| 6 | Perfil: cambiar nombre y foto; nombre de 1 letra y foto SVG | ✅ se guardan; los inválidos se rechazan con mensaje claro |
 | 5 | Persistencia tras `pm2 restart ada-api` | ✅ las playlists y favoritos se mantienen |
 | 6 | Flujo completo desde la URL pública | ✅ registro, login, playlists y favoritos funcionando a través de Nginx |
 | — | Vista interna sin sesión (`/html/playlist.html`) | ✅ redirige al login |
@@ -310,7 +331,7 @@ Abrir http://54.221.86.111, registrarse, iniciar sesión, crear una playlist, ag
 
 ## Tecnologías
 
-HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, API pública de Deezer (JSONP), Node.js, Express 5, Mongoose, MongoDB, bcryptjs, jsonwebtoken, dotenv, Nginx, PM2, AWS EC2. Se usaron Gemini, ChatGPT y Claude para generar los logos del servicio ficticio y como apoyo de aprendizaje; el código se escribió en VS Code.
+HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, Three.js, Web Audio API, API pública de Deezer (JSONP), Node.js, Express 5, Mongoose, MongoDB, bcryptjs, jsonwebtoken, dotenv, Nginx, PM2, AWS EC2. Se usaron Gemini, ChatGPT y Claude para generar los logos del servicio ficticio y como apoyo de aprendizaje; el código se escribió en VS Code.
 
 ## Historial de entregas
 
@@ -319,6 +340,7 @@ HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, API pública de Deezer (JSONP
 - **Tarea 3:** API Express + MongoDB, registro e inicio de sesión con contraseñas hasheadas, JWT en todas las rutas internas, playlists y favoritos persistentes por usuario, despliegue con Nginx y PM2.
 - **Integración con Deezer:** catálogo desde la API de Deezer (búsqueda, éxitos por género y "Canciones seleccionadas por ADA Music"), objeto de canción único para playlists, favoritos e historial, e historial persistente en MongoDB.
 - **Mejoras:** la música sigue al cambiar de página, repetir, volumen y barra espaciadora, editar y reordenar playlists, artistas destacados enlazados a Deezer, perfil con nombre y foto, arranque automático con `pm2 startup`. Se quitaron `admin.html`, el formulario de sugerencias (ahora se puede buscar en todo Deezer) y una imagen sin uso.
+- **Fondo musical y rediseño:** fondo 3D con Three.js reactivo a la música, y un estilo común (tipografía, tarjetas, botones y formularios) con los mismos colores y estructura.
 
 ## Limitaciones conocidas
 
@@ -326,4 +348,4 @@ HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, API pública de Deezer (JSONP
 - Si Deezer no responde, el catálogo muestra un error con botón "Reintentar"; las playlists y el historial se siguen viendo porque guardan título, artista y portada.
 - Al cambiar de página hay una pausa breve mientras carga la nueva (es un sitio de varias páginas, no una SPA). Algunos navegadores bloquean la reproducción automática: en ese caso la canción queda en pausa en el mismo segundo y basta con tocar ▶.
 - El sitio se sirve por HTTP (sin certificado TLS).
-- Se necesita Internet para cargar Bootstrap, Font Awesome, Alpine.js y la API de Deezer.
+- Se necesita Internet para cargar Bootstrap, Font Awesome, Alpine.js, Three.js, la tipografía y la API de Deezer.
