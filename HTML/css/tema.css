@@ -453,3 +453,190 @@ footer .nav-link:hover { color: #ffffff !important; }
 @media (pointer: coarse) {
     .reproductor-card > p.small { display: none; }
 }
+
+/* ---------- Colores según la portada ---------- */
+
+/* ambiente.js cambia --ada-ambiente (r, g, b) por el color del álbum que suena */
+:root { --ada-ambiente: 199, 125, 208; }
+
+.portada {
+    box-shadow: 0 18px 54px -12px rgba(var(--ada-ambiente), 0.6);
+    transition: box-shadow 1s ease;
+}
+
+.reproductor-card {
+    border-color: rgba(var(--ada-ambiente), 0.32);
+    transition: border-color 1s ease;
+}
+
+.mini-progreso { background-color: rgb(var(--ada-ambiente)); }
+
+.card.playlist-card-dark.tarjeta-sonando {
+    border-color: rgb(var(--ada-ambiente));
+    box-shadow: 0 0 0 1px rgb(var(--ada-ambiente)), 0 14px 44px -12px rgba(var(--ada-ambiente), 0.55) !important;
+}
+
+/* ---------- Modo inmersivo ---------- */
+
+#btnInmersivo { z-index: 2; opacity: 0.8; }
+#btnInmersivo:hover { opacity: 1; }
+
+body.modo-inmersivo { overflow: hidden; padding-bottom: 0 !important; }
+
+body.modo-inmersivo header,
+body.modo-inmersivo footer,
+body.modo-inmersivo .playlist-album > .container > :not(.reproductor-overlay) { visibility: hidden; }
+
+body.modo-inmersivo .fuera-inmersivo,
+body.modo-inmersivo .reproductor-card > button:not(#btnInmersivo) { display: none !important; }
+
+body.modo-inmersivo .reproductor-overlay {
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 0;
+}
+
+body.modo-inmersivo .reproductor-card {
+    position: fixed !important;
+    inset: 0;
+    z-index: 1040;
+    max-width: none;
+    margin: 0;
+    padding: 4vh 1.5rem 5vh !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 0 !important;
+    box-shadow: none;
+}
+
+/* Portada y título arriba, el terreno de frecuencias despejado en la mitad de abajo */
+body.modo-inmersivo .portada { width: min(38vh, 64vw); margin-bottom: 2.5vh !important; }
+
+body.modo-inmersivo #nombreCancion {
+    font-size: clamp(1.8rem, 5vw, 3.6rem);
+    font-weight: 800 !important;
+    line-height: 1.05;
+    max-width: 22ch;
+}
+
+body.modo-inmersivo #nombreCancion,
+body.modo-inmersivo #nombreArtista { text-shadow: 0 2px 22px rgba(10, 4, 24, 0.95), 0 0 6px rgba(10, 4, 24, 0.8); }
+
+body.modo-inmersivo #nombreArtista {
+    color: #f1eafc !important;
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    font-weight: 500;
+    margin-bottom: auto !important;
+}
+
+body.modo-inmersivo .controles-inmersivo { width: min(560px, 100%); }
+body.modo-inmersivo .btn-control { background-color: rgba(30, 18, 58, 0.78); }
+body.modo-inmersivo .btn-control-grande { background-color: var(--ada-acento); }
+body.modo-inmersivo .tiempo { text-shadow: 0 0 6px #0a0418, 0 0 12px #0a0418; }
+body.modo-inmersivo #btnInmersivo { left: auto !important; right: 0; }
+
+.modo-inmersivo .controles-inmersivo,
+.modo-inmersivo #btnInmersivo { transition: opacity 0.5s ease; }
+
+body.controles-ocultos { cursor: none; }
+body.controles-ocultos .controles-inmersivo,
+body.controles-ocultos #btnInmersivo { opacity: 0; }
+
+/* ---------- Siluetas de carga ---------- */
+
+.silueta { pointer-events: none; box-shadow: none !important; }
+
+.silueta .card-img-top,
+.silueta .linea,
+.silueta .cuadro,
+.silueta .reciente-portada {
+    display: block;
+    background: linear-gradient(100deg, rgba(120, 86, 190, 0.22) 35%, rgba(189, 166, 223, 0.34) 50%, rgba(120, 86, 190, 0.22) 65%) 0 0 / 250% 100%;
+    animation: brillo-silueta 1.6s ease-in-out infinite;
+}
+
+.silueta .linea { height: 0.85rem; border-radius: 6px; margin-bottom: 0.65rem; }
+.silueta .linea.corta { width: 35%; margin-bottom: 0; }
+.silueta .cuadro { width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0; }
+
+@keyframes brillo-silueta {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .silueta * { animation: none !important; }
+}
+
+/* ---------- Carátula de playlist en mosaico ---------- */
+
+.mosaico {
+    display: grid;
+    grid-template: 1fr 1fr / 1fr 1fr;
+    gap: 2px;
+    overflow: hidden;
+}
+
+.mosaico img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+
+/* ---------- Escuchado recientemente ---------- */
+
+.enlace-seccion { flex-shrink: 0; color: var(--ada-lila); font-weight: 600; text-decoration: none; }
+.enlace-seccion:hover { color: #ffffff; text-decoration: underline; }
+
+#tituloRecientes { text-shadow: 0 0 6px var(--ada-fondo), 0 0 14px var(--ada-fondo), 0 0 24px var(--ada-fondo); }
+
+.tarjeta-reciente {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0.7rem;
+    text-align: left;
+    color: #ffffff;
+    background-color: rgba(55, 34, 105, 0.9);
+    border: 1px solid rgba(120, 86, 190, 0.5);
+    border-radius: var(--ada-radio);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.tarjeta-reciente:hover { background-color: rgba(71, 48, 127, 0.95); border-color: rgba(199, 125, 208, 0.6); }
+
+.reciente-portada {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+    margin-bottom: 0.7rem;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.reciente-portada img { width: 100%; height: 100%; object-fit: cover; }
+
+.reciente-portada .fa-play {
+    position: absolute;
+    right: 8px; bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 38px; height: 38px;
+    padding-left: 2px;
+    border-radius: 50%;
+    background-color: var(--ada-acento);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.tarjeta-reciente:hover .fa-play,
+.tarjeta-reciente:focus-visible .fa-play { opacity: 1; transform: none; }
+
+@media (hover: none) {
+    .reciente-portada .fa-play { opacity: 1; transform: none; }
+}
+
+.reciente-titulo, .reciente-artista { display: block; }
+.reciente-titulo { font-weight: 600; }
+.reciente-artista { color: var(--ada-lila); font-size: 0.88rem; }

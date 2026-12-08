@@ -21,6 +21,8 @@ const LINEAS_POR_SEGUNDO = 22;
 const rgb = (hex) => [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
 const COLOR = { fondo: rgb(0x1e123a), medio: rgb(0x5a3c9e), acento: rgb(0x7c2d82), brillo: rgb(0xc77dd0) };
 
+const COLOR_ADA = Object.fromEntries(Object.entries(COLOR).map(([k, v]) => [k, v.slice()]));
+
 const movimientoReducido = window.matchMedia("(prefers-reduced-motion: reduce)");
 const pantallaTactil = window.matchMedia("(pointer: coarse)").matches;
 
@@ -46,7 +48,8 @@ async function iniciarFondo() {
         uGraves: { value: 0 },
         uEnergia: { value: 0 },
         uAspecto: { value: 1 },
-        uHorizonte: { value: 0.5 }
+        uHorizonte: { value: 0.5 },
+        uIntensidad: { value: 1 } // sube en el modo inmersivo
     };
     const resplandor = new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2),
@@ -137,10 +140,11 @@ async function iniciarFondo() {
             }`,
         fragmentShader: `
             uniform vec3 uMedio, uBrillo;
+            uniform float uIntensidad;
             varying float vAltura, vAlfa;
             void main() {
                 float calor = smoothstep(0.05, 0.7, vAltura);
-                gl_FragColor = vec4(mix(uMedio, uBrillo, calor), vAlfa * mix(0.3, 0.66, calor));
+                gl_FragColor = vec4(mix(uMedio, uBrillo, calor), vAlfa * mix(0.3, 0.66, calor) * uIntensidad);
             }`
     }));
     terreno.frustumCulled = false;
@@ -271,6 +275,34 @@ async function iniciarFondo() {
         uniformesTerreno.uAvance.value = avance;
     }
 
+    // ---------- Colores de la portada y pulso ----------
+    const portada = document.querySelector(".portada"); // solo el reproductor grande
+    let mediaGraves = 0, pulso = 0, inmersion = 0;
+
+    function ambientar(dt) {
+        const ambiente = window.AmbienteAda;
+        const destino = (ambiente && ambiente.paleta()) || COLOR_ADA;
+        const paso = 1 - Math.exp(-dt * 2.2);
+        // Los uniformes apuntan a estos mismos arreglos: basta con modificarlos
+        for (const nombre in COLOR) {
+            for (let i = 0; i < 3; i++) COLOR[nombre][i] += (destino[nombre][i] - COLOR[nombre][i]) * paso;
+        }
+        // Modo inmersivo: más luz y el horizonte más abajo, para que el título quede despejado
+        const destinoInmersion = ambiente && ambiente.inmersivo() ? 1 : 0;
+        if (Math.abs(destinoInmersion - inmersion) > 0.001) {
+            inmersion += (destinoInmersion - inmersion) * paso;
+            uniformes.uIntensidad.value = 1 + inmersion * 0.45;
+            apuntarCamara();
+        }
+
+        // La portada late cuando los graves superan su promedio: marca el golpe, no el volumen
+        if (!portada) return;
+        mediaGraves += (graves - mediaGraves) * (1 - Math.exp(-dt * 1.2));
+        const golpe = Math.min(Math.max(graves - mediaGraves, 0) * 3, 1);
+        pulso += (golpe - pulso) * (1 - Math.exp(-dt * (golpe > pulso ? 30 : 8)));
+        portada.style.transform = pulso > 0.01 ? `scale(${(1 + pulso * 0.035).toFixed(4)})` : "";
+    }
+
     // ---------- Tamaño, calidad y ciclo de dibujo ----------
     let calidad = Math.min(window.devicePixelRatio || 1, pantallaTactil ? 1.25 : 1.5);
     const horizonte = new THREE.Vector3();
@@ -282,12 +314,17 @@ async function iniciarFondo() {
         camara.aspect = ancho / alto;
         // En pantallas verticales la cámara se acerca para que el terreno llene el ancho
         camara.position.set(0, 2.1, camara.aspect < 1 ? 6.2 : 7.4);
-        camara.lookAt(0, 0.9, -8);
         camara.updateProjectionMatrix();
+        uniformes.uAspecto.value = camara.aspect;
+        apuntarCamara();
+    }
+
+    // Cuanto más arriba mira la cámara, más abajo queda el horizonte en la pantalla
+    function apuntarCamara() {
+        camara.lookAt(0, 0.9 + inmersion * 2.5, -8);
         camara.updateMatrixWorld();
         horizonte.set(0, -0.6, -20).project(camara);
         uniformes.uHorizonte.value = horizonte.y * 0.5 + 0.5;
-        uniformes.uAspecto.value = camara.aspect;
     }
 
     let cuadro = 0, anterior = 0, tiempo = 8, lentos = 0;
@@ -311,6 +348,7 @@ async function iniciarFondo() {
         }
 
         leerMusica(dt, tiempo);
+        ambientar(dt);
         renderer.render(escena, camara);
     }
 
@@ -322,7 +360,10 @@ async function iniciarFondo() {
     function actualizarEstado() {
         detener();
         if (document.hidden) return;
-        if (fondoPausado() || movimientoReducido.matches) {
+        // El modo inmersivo muestra el fondo en movimiento aunque esté pausado en el resto del sitio
+        const inmersivo = Boolean(window.AmbienteAda && window.AmbienteAda.inmersivo());
+        if ((fondoPausado() && !inmersivo) || movimientoReducido.matches) {
+            if (portada) portada.style.transform = "";
             renderer.render(escena, camara); // imagen fija
             return;
         }

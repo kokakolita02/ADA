@@ -32,11 +32,13 @@ const modalAgregar = new bootstrap.Modal(document.getElementById("modalAgregar")
 
 const PORTADA_POR_DEFECTO = "../image/logochico.png";
 
+// Siluetas con la forma de las tarjetas mientras responde la API
 function mostrarCargando(texto) {
-    contenedorPlaylists.innerHTML = `<div class="col-12"><div class="estado-vacio-oscuro">
-            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
-            <span>${escaparHTML(texto)}</span>
+    const silueta = `<div class="col" aria-hidden="true"><div class="card h-100 playlist-card-dark silueta">
+            <div class="card-img-top"></div>
+            <div class="card-body"><span class="linea w-50"></span><span class="linea w-75"></span><span class="linea corta"></span></div>
         </div></div>`;
+    contenedorPlaylists.innerHTML = `<span class="visually-hidden" role="status">${escaparHTML(texto)}</span>` + silueta.repeat(3);
 }
 
 // Cambia el texto de un botón mientras se espera la respuesta de la API
@@ -90,6 +92,19 @@ function portadaDe(c) {
     return escaparHTML((c && c.portada) || PORTADA_POR_DEFECTO);
 }
 
+// Carátula de la playlist: mosaico con 4 portadas distintas, o una sola si no alcanzan
+function caratulaPlaylist(p, nombre) {
+    const portadas = [...new Set(p.canciones.map((c) => c.portada).filter(Boolean))];
+    if (portadas.length >= 4) {
+        return `<div class="card-img-top mosaico" role="img" aria-label="Portadas de ${nombre}">` +
+            portadas.slice(0, 4).map((url) =>
+                `<img src="${escaparHTML(url)}" alt="" onerror="this.src='${PORTADA_POR_DEFECTO}'">`).join("") + "</div>";
+    }
+    const primera = p.canciones[0];
+    const src = primera && primera.portadaGrande ? escaparHTML(primera.portadaGrande) : portadaDe(primera);
+    return `<img src="${src}" class="card-img-top" alt="Portada de ${nombre}" onerror="this.src='${PORTADA_POR_DEFECTO}'">`;
+}
+
 function renderListado() {
     if (playlists.length === 0) {
         contenedorPlaylists.innerHTML = `<div class="col-12"><div class="estado-vacio-oscuro">
@@ -105,8 +120,7 @@ function renderListado() {
         return `
             <div class="col">
                 <div class="card shadow-sm h-100 playlist-card-dark">
-                    <img src="${escaparHTML((p.canciones[0] && p.canciones[0].portadaGrande) || '') || portadaDe(p.canciones[0])}" class="card-img-top" alt="Portada de ${nombre}"
-                         onerror="this.src='${PORTADA_POR_DEFECTO}'">
+                    ${caratulaPlaylist(p, nombre)}
                     <div class="card-body text-light">
                         <h5 class="card-title fw-bold text-truncate">${icono}${nombre}</h5>
                         <p class="card-text playlist-desc-dark">${escaparHTML(p.descripcion || "Sin descripción")}</p>

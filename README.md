@@ -50,6 +50,8 @@ ADA/
     │   ├── navbar.js          Exige sesión, valida el token con /api/perfil, muestra nombre/foto y "Mi perfil"
     │   ├── analizador.js      Web Audio API: frecuencias y forma de onda de la canción que suena
     │   ├── fondo-musical.js   Fondo 3D con Three.js que reacciona a la música
+    │   ├── ambiente.js        Colores según la portada y modo inmersivo
+    │   ├── menu.js            "Escuchado recientemente" en el menú principal
     │   ├── deezer.js          Conexión con Deezer por JSONP, selección de ADA, artistas y objeto canción
     │   ├── explorador.js      Catálogo (Alpine.js): selección de ADA, búsqueda, géneros, artistas y "agregar a playlist"
     │   ├── reproductor.js     Reproductor: cola, repetir, volumen, barra espaciadora, favoritos, historial
@@ -65,6 +67,7 @@ ADA/
 
 - **Inicio / Iniciar sesión / Registrarse** (`index.html`): Alpine.js cambia entre las tres sin recargar. Muestra estados de carga, éxito y error.
 - **Menú principal** (`menu.html`): los "Artistas destacados" abren el catálogo con sus canciones más escuchadas en Deezer.
+- **Escuchado recientemente:** el menú principal muestra las últimas 6 canciones del historial del usuario (`GET /api/historial?limite=6`) y se pueden reproducir desde ahí.
 - **Catálogo** (`catalogo.html`): sección "Canciones seleccionadas por ADA Music", buscador en tiempo real sobre Deezer, éxitos por género, lo más escuchado de un artista, reproductor flotante con mini barra y botón para agregar o quitar cada canción de cualquier playlist.
 - **Reproductor** (`reproductor.html`), **Playlists** (`playlist.html`: crear, renombrar, cambiar descripción, reordenar con flechas, eliminar y agregar canciones buscando en Deezer) e **Historial** (`historial.html`, desde MongoDB).
 - **Mi perfil** (`perfil.html`, desde el menú del usuario): cambiar el nombre y subir o quitar una foto de perfil. La foto y la inicial se ven junto al nombre en todas las páginas.
@@ -176,6 +179,9 @@ El fondo de todas las páginas es una escena de Three.js que se mueve con el son
 
 - **Terreno de frecuencias:** cada línea es el espectro de un instante; la más cercana es el presente y las demás se alejan. Los graves van al centro y los agudos a los lados, en escala logarítmica (40 Hz a 12 kHz).
 - **Osciloscopio:** la onda del horizonte es la forma de onda del audio. Sin música queda un oscilador suave en reposo.
+- **Colores según la portada:** `ambiente.js` reduce la portada a 40x40 píxeles en un `<canvas>`, busca el tono dominante y tiñe la escena y el reproductor con un brillo equivalente, para que el texto se lea igual con cualquier álbum. Con portadas en blanco y negro, o en pausa, quedan los morados de ADA.
+- **Portada que late:** crece hasta un 3,5 % cuando los graves superan su promedio reciente.
+- **Modo inmersivo:** el botón de la esquina del reproductor deja solo la portada, el título y el fondo, a pantalla completa si el navegador lo permite. Los controles se esconden a los 3 segundos y vuelven al mover el mouse o tocar. Se sale con Esc o con el mismo botón.
 - **CORS:** los MP3 vienen de otro dominio. Se cargan con `crossOrigin = "anonymous"` y el servidor de audio responde `Access-Control-Allow-Origin: *`; sin eso el navegador no permite leer las frecuencias.
 - **Reproducción automática:** los navegadores suspenden Web Audio hasta que la persona interactúa. El audio se conecta al analizador solo cuando el contexto está activo, para que la música nunca quede muda al cambiar de página.
 - **Rendimiento y accesibilidad:** 30 cuadros por segundo en teléfonos y en reposo, se detiene con la pestaña oculta, baja la resolución si el equipo es lento, respeta "reducir movimiento" del sistema y se puede pausar desde el menú de usuario. Si no hay WebGL o no carga Three.js, queda un degradado y el sitio funciona igual.
@@ -341,6 +347,7 @@ HTML, CSS, Bootstrap 5, Font Awesome, Alpine.js 3, Three.js, Web Audio API, API 
 - **Integración con Deezer:** catálogo desde la API de Deezer (búsqueda, éxitos por género y "Canciones seleccionadas por ADA Music"), objeto de canción único para playlists, favoritos e historial, e historial persistente en MongoDB.
 - **Mejoras:** la música sigue al cambiar de página, repetir, volumen y barra espaciadora, editar y reordenar playlists, artistas destacados enlazados a Deezer, perfil con nombre y foto, arranque automático con `pm2 startup`. Se quitaron `admin.html`, el formulario de sugerencias (ahora se puede buscar en todo Deezer) y una imagen sin uso.
 - **Fondo musical y rediseño:** fondo 3D con Three.js reactivo a la música, y un estilo común (tipografía, tarjetas, botones y formularios) con los mismos colores y estructura.
+- **Detalles visuales:** colores según la portada, modo inmersivo, portada que late con los graves, siluetas de carga, carátulas de playlist en mosaico y "Escuchado recientemente".
 
 ## Limitaciones conocidas
 
