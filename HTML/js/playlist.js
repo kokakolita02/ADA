@@ -105,7 +105,7 @@ function renderListado() {
         return `
             <div class="col">
                 <div class="card shadow-sm h-100 playlist-card-dark">
-                    <img src="${portadaDe(p.canciones[0])}" class="card-img-top" alt="Portada de ${nombre}"
+                    <img src="${escaparHTML((p.canciones[0] && p.canciones[0].portadaGrande) || '') || portadaDe(p.canciones[0])}" class="card-img-top" alt="Portada de ${nombre}"
                          onerror="this.src='${PORTADA_POR_DEFECTO}'">
                     <div class="card-body text-light">
                         <h5 class="card-title fw-bold text-truncate">${icono}${nombre}</h5>

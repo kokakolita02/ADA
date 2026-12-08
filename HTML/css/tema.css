@@ -1,0 +1,455 @@
+/* Tema visual de ADA Music, compartido por todas las páginas.
+   Se carga al final: mantiene la estructura y los morados de siempre, y unifica
+   tipografía, superficies, botones, formularios y espacios sobre el fondo musical. */
+
+:root {
+    --ada-fondo: #1e123a;
+    --ada-superficie: #2b1b54;
+    --ada-tarjeta: #3d2673;
+    --ada-borde: #5a3c9e;
+    --ada-cabecera: #634887;
+    --ada-acento: #7c2d82;
+    --ada-acento-oscuro: #5e1c63;
+    --ada-brillo: #c77dd0;
+    --ada-lila: #cdbbe9;
+    --ada-radio: 14px;
+    --ada-radio-chico: 10px;
+    --ada-sombra: 0 18px 40px -18px rgba(8, 3, 22, 0.85);
+    --bs-font-sans-serif: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bs-body-font-family: var(--bs-font-sans-serif);
+    --bs-border-radius: var(--ada-radio-chico);
+}
+
+/* ---------- Base y fondo ---------- */
+
+html {
+    background: radial-gradient(90vw 60vh at 50% 55%, #3a2370, var(--ada-fondo) 70%) fixed var(--ada-fondo);
+    color-scheme: dark;
+    scrollbar-color: var(--ada-borde) var(--ada-fondo);
+}
+
+body {
+    background: transparent !important;
+    color: #ffffff;
+    font-family: var(--bs-font-sans-serif);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+}
+
+#fondo-musical {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    pointer-events: none;
+}
+
+#fondo-musical.visible { opacity: 1; }
+
+/* Las zonas que antes pintaban un color plano dejan ver el fondo */
+.playlist-album,
+#vistaDetalle { background-color: transparent; }
+
+::selection { background: var(--ada-brillo); color: var(--ada-fondo); }
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+}
+
+h1, h2,
+h1.fw-light, h2.fw-light, .h3.fw-light { font-weight: 700 !important; }
+
+.border-bottom, .border-top { border-color: rgba(189, 166, 223, 0.22) !important; }
+
+.playlist-desc-secundario,
+.playlist-desc-dark,
+.cancion-artista,
+.mini-artista,
+.texto-suave,
+.item-historial .detalle { color: var(--ada-lila); }
+
+:focus-visible {
+    outline: 2px solid var(--ada-brillo);
+    outline-offset: 2px;
+}
+
+/* ---------- Cabecera ---------- */
+
+.header-ada {
+    position: relative;
+    z-index: 1020;
+    background-color: rgba(99, 72, 135, 0.86);
+    border-bottom: 1px solid rgba(199, 125, 208, 0.28);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    padding-block: 0.7rem !important;
+}
+
+.header-ada .nav-link {
+    position: relative;
+    color: #e0d3f3;
+    font-weight: 500;
+    padding: 0.5rem 0.85rem !important;
+}
+
+/* La página actual lleva una línea, como una pista seleccionada */
+.header-ada .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0.85rem; right: 0.85rem; bottom: 0.2rem;
+    height: 2px;
+    border-radius: 2px;
+    background: #ffffff;
+    transform: scaleX(0);
+    transition: transform 0.2s ease;
+}
+
+.header-ada .nav-link:hover::after { transform: scaleX(0.4); }
+.header-ada .nav-link.fw-bold { font-weight: 600 !important; }
+.header-ada .nav-link.fw-bold::after { transform: scaleX(1); }
+
+#userDropdown {
+    background-color: rgba(30, 18, 58, 0.5) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 999px;
+    padding: 0.3rem 0.9rem 0.3rem 0.4rem;
+    font-weight: 600 !important;
+}
+
+#userDropdown:hover { background-color: rgba(30, 18, 58, 0.75) !important; }
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--ada-superficie);
+    --bs-dropdown-color: #ffffff;
+    --bs-dropdown-link-color: #ffffff;
+    --bs-dropdown-link-hover-color: #ffffff;
+    --bs-dropdown-link-hover-bg: #47307f;
+    --bs-dropdown-link-active-bg: var(--ada-acento);
+    --bs-dropdown-border-color: var(--ada-borde);
+    --bs-dropdown-divider-bg: rgba(189, 166, 223, 0.25);
+    --bs-dropdown-border-radius: var(--ada-radio-chico);
+    --bs-dropdown-item-padding-y: 0.5rem;
+    box-shadow: var(--ada-sombra) !important;
+}
+
+.dropdown-menu .text-danger { color: #ff9fb0 !important; }
+
+@media (min-width: 992px) {
+    .header-ada { position: sticky; top: 0; }
+}
+
+/* En pantallas chicas: logo y usuario en una fila, la navegación debajo */
+@media (max-width: 991.98px) {
+    .header-ada .container > .d-flex { justify-content: space-between !important; row-gap: 0.35rem; }
+    .header-ada .container > .d-flex > a,
+    .header-ada .nav { margin-bottom: 0 !important; }
+    .header-ada .nav { order: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center !important; }
+    .header-ada .nav::-webkit-scrollbar { display: none; }
+    .header-ada .nav-link { white-space: nowrap; padding-inline: 0.6rem !important; font-size: 0.95rem; }
+    .header-ada .nav-link::after { left: 0.6rem; right: 0.6rem; }
+}
+
+/* ---------- Botones ---------- */
+
+.btn {
+    --bs-btn-border-radius: var(--ada-radio-chico);
+    --bs-btn-font-weight: 600;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.1s ease;
+}
+
+.btn-sm { --bs-btn-border-radius: 8px; }
+.btn:active { transform: scale(0.98); }
+
+.btn-morado, .btn-primary, .btn-ada-primary, .btn-success {
+    background-color: var(--ada-acento);
+    border-color: var(--ada-acento);
+    color: #ffffff;
+}
+
+.btn-morado:hover, .btn-primary:hover, .btn-ada-primary:hover, .btn-success:hover,
+.btn-morado:active, .btn-primary:active, .btn-ada-primary:active, .btn-success:active {
+    background-color: #96399d !important;
+    border-color: #96399d !important;
+    color: #ffffff !important;
+}
+
+.btn-morado:disabled, .btn-primary:disabled, .btn-success:disabled {
+    background-color: var(--ada-acento);
+    border-color: var(--ada-acento);
+    opacity: 0.5;
+}
+
+.btn-outline-light, .btn-outline-primary, .btn-outline-secondary {
+    --bs-btn-color: #f1eafc;
+    --bs-btn-border-color: rgba(205, 187, 233, 0.45);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: rgba(199, 125, 208, 0.2);
+    --bs-btn-hover-border-color: var(--ada-brillo);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: rgba(199, 125, 208, 0.3);
+    --bs-btn-active-border-color: var(--ada-brillo);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: #ff9fb0;
+    --bs-btn-border-color: rgba(255, 159, 176, 0.5);
+}
+
+/* ---------- Formularios ---------- */
+
+.form-control, .form-select,
+.modal-content .form-control,
+.tarjeta-perfil .form-control {
+    background-color: rgba(30, 18, 58, 0.82);
+    border: 1px solid var(--ada-borde);
+    color: #ffffff;
+}
+
+.form-control::placeholder { color: #a996cc; }
+
+.form-control:focus, .form-select:focus,
+.modal-content .form-control:focus,
+.tarjeta-perfil .form-control:focus {
+    background-color: var(--ada-fondo);
+    border-color: var(--ada-brillo);
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(199, 125, 208, 0.25);
+}
+
+.form-select {
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cdbbe9' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* ---------- Tarjetas ---------- */
+
+.playlist-card-dark,
+.tarjeta-perfil,
+.item-historial,
+.estado-historial,
+.fila-cancion {
+    background-color: rgba(55, 34, 105, 0.9);
+    border: 1px solid rgba(120, 86, 190, 0.5);
+}
+
+.card.playlist-card-dark {
+    --bs-card-border-radius: var(--ada-radio);
+    --bs-card-inner-border-radius: calc(var(--ada-radio) - 1px);
+    border-radius: var(--ada-radio);
+    box-shadow: var(--ada-sombra) !important;
+}
+
+.card.playlist-card-dark:hover { border-color: rgba(199, 125, 208, 0.7); }
+
+.playlist-card-dark .card-img-top {
+    height: auto;
+    aspect-ratio: 16 / 11;
+}
+
+.playlist-card-dark .card-body { padding: 1rem 1.1rem 1.1rem; }
+.playlist-card-dark .card-title { font-size: 1.1rem; margin-bottom: 0.15rem; }
+
+.badge-album {
+    background-color: rgba(199, 125, 208, 0.16);
+    color: #ecd3f0;
+    font-weight: 500;
+    padding: 0.4em 0.7em;
+    border-radius: 6px;
+}
+
+.card.playlist-card-dark.tarjeta-sonando {
+    border-color: var(--ada-brillo);
+    box-shadow: 0 0 0 1px var(--ada-brillo), 0 14px 44px -12px rgba(199, 125, 208, 0.55) !important;
+}
+
+.estado-vacio-oscuro {
+    background-color: rgba(43, 27, 84, 0.7);
+    border: 1px dashed var(--ada-borde);
+    border-radius: var(--ada-radio);
+    color: var(--ada-lila);
+}
+
+.fila-cancion, .item-historial { transition: background-color 0.15s ease, border-color 0.15s ease; }
+.fila-cancion:hover, .item-historial:hover { background-color: rgba(71, 48, 127, 0.95); border-color: rgba(199, 125, 208, 0.5); }
+.item-historial .fecha, .tiempo, .fila-cancion > span { font-variant-numeric: tabular-nums; }
+
+.modal-content {
+    background-color: #32205f;
+    border-radius: var(--ada-radio);
+    box-shadow: var(--ada-sombra);
+}
+
+.alert { border-radius: var(--ada-radio-chico); }
+
+/* ---------- Menú principal ---------- */
+
+.card-cover { min-height: 340px; border-color: rgba(120, 86, 190, 0.5) !important; }
+
+/* Degradado desde abajo: la foto se ve limpia y el nombre siempre se lee */
+.card-cover > div {
+    background: linear-gradient(to top, rgba(22, 11, 46, 0.95) 8%, rgba(30, 18, 58, 0.45) 48%, rgba(30, 18, 58, 0.05) 80%) !important;
+    padding: 1.5rem !important;
+}
+
+.card-cover h3 {
+    margin-top: auto !important;
+    margin-bottom: 0.75rem !important;
+    padding-top: 0 !important;
+    font-size: 2rem;
+    font-weight: 800 !important;
+}
+
+.card-cover ul { margin: 0 !important; color: #e6dbf6; }
+.card-cover:hover { border-color: var(--ada-brillo) !important; }
+
+.hero-ada, .hero-section {
+    background-color: rgba(78, 54, 122, 0.88);
+    border: 1px solid rgba(199, 125, 208, 0.25);
+    border-radius: 20px !important;
+}
+
+/* ---------- Reproductor ---------- */
+
+/* El velo es translúcido: el fondo musical acompaña a la canción */
+.reproductor-overlay {
+    background: rgba(18, 9, 38, 0.62);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.reproductor-card {
+    margin: auto;
+    background-color: rgba(30, 18, 58, 0.88);
+    border: 1px solid rgba(199, 125, 208, 0.28);
+    border-radius: 20px !important;
+    box-shadow: 0 30px 80px -20px rgba(8, 3, 22, 0.9);
+}
+
+.portada {
+    width: min(260px, 70vw);
+    height: auto;
+    aspect-ratio: 1;
+    box-shadow: 0 18px 44px -14px rgba(199, 125, 208, 0.5);
+}
+
+.reproductor-card .text-secondary { color: var(--ada-lila) !important; }
+.reproductor-card h2 { font-weight: 700; }
+
+.btn-control {
+    background-color: rgba(205, 187, 233, 0.16);
+    color: #ffffff;
+    transition: background-color 0.18s ease, transform 0.1s ease;
+}
+
+.btn-control:hover { background-color: rgba(205, 187, 233, 0.32); }
+.btn-control-grande { background-color: var(--ada-acento); }
+.btn-control-grande:hover { background-color: #96399d; }
+.btn-control:active { transform: scale(0.95); }
+.btn-favorito:hover { color: #ffffff; }
+
+.form-range::-webkit-slider-runnable-track { height: 5px; background-color: rgba(205, 187, 233, 0.4); }
+.form-range::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: -5px; background-color: var(--ada-brillo); }
+.form-range::-moz-range-track { height: 5px; background-color: rgba(205, 187, 233, 0.4); }
+.form-range::-moz-range-thumb { width: 15px; height: 15px; background-color: var(--ada-brillo); }
+
+.mini-reproductor {
+    background-color: rgba(50, 31, 96, 0.94);
+    border-top: 1px solid rgba(199, 125, 208, 0.3);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+
+/* ---------- Portada, inicio de sesión y registro ---------- */
+
+.pagina-inicio .card-presentacion {
+    background-color: rgba(43, 27, 84, 0.8);
+    border: 1px solid rgba(120, 86, 190, 0.5);
+}
+
+.pagina-inicio .text-ada-dark { color: #ffffff; }
+.pagina-inicio .text-ada-purple,
+.pagina-inicio .text-secondary,
+.pagina-inicio .text-body-secondary { color: var(--ada-lila) !important; }
+
+.pagina-inicio .hero-section { background-color: rgba(66, 44, 112, 0.72); }
+.pagina-inicio .hero-section h1 { font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 800 !important; }
+
+.pagina-inicio .login-container {
+    max-width: 400px;
+    padding: 0.5rem 1.75rem 1.75rem;
+    margin-bottom: 2rem !important;
+    background-color: rgba(36, 22, 70, 0.9);
+    border: 1px solid rgba(199, 125, 208, 0.25);
+    border-radius: 20px;
+    box-shadow: var(--ada-sombra);
+}
+
+.pagina-inicio .login-container img { width: 200px; }
+
+.pagina-inicio .form-floating > label { color: var(--ada-lila); }
+.pagina-inicio .form-floating > label::after { background-color: transparent !important; }
+
+@media (max-width: 575.98px) {
+    .pagina-inicio .login-container { width: calc(100% - 2rem) !important; padding-inline: 1.25rem; }
+    .pagina-inicio .hero-section { padding: 1.5rem !important; }
+    .card-cover { min-height: 260px; }
+}
+
+/* ---------- Movimiento ---------- */
+
+/* Transición suave entre páginas en los navegadores que la soportan */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ---------- Pie de página ---------- */
+
+/* Superficie propia para que el texto se lea sobre las líneas del fondo */
+footer {
+    background-color: rgba(30, 18, 58, 0.88);
+    border-color: rgba(189, 166, 223, 0.22) !important;
+}
+
+.container > footer {
+    padding-inline: 1.25rem;
+    border: 1px solid;
+    border-radius: var(--ada-radio);
+    row-gap: 0.5rem;
+}
+
+footer p, footer span, footer .nav-link,
+footer.text-body-secondary { color: var(--ada-lila) !important; font-size: 0.9rem; }
+footer .nav-link:hover { color: #ffffff !important; }
+
+@media (min-width: 1200px) {
+    footer .nav { flex-wrap: nowrap; white-space: nowrap; }
+}
+
+/* Textos que van directo sobre el fondo: un halo oscuro los separa de las líneas */
+.playlist-album h1, .playlist-album section h2, .playlist-album section h2 + p,
+.playlist-album label, #vistaListado h1, #vistaListado .lead, #vistaDetalle h2,
+#vistaDetalle h2 + p, #btnVolver, .container > h2, .container > div > h2 {
+    text-shadow: 0 0 6px var(--ada-fondo), 0 0 14px var(--ada-fondo), 0 0 24px var(--ada-fondo);
+}
+
+#vistaListado .lead { color: #e0d3f3 !important; }
+
+@media (max-width: 575.98px) {
+    .header-ada .nav-link { font-size: 0.88rem; padding-inline: 0.4rem !important; }
+    .header-ada .nav-link::after { left: 0.4rem; right: 0.4rem; }
+}
+
+/* El aviso de la barra espaciadora no aplica en pantallas táctiles */
+@media (pointer: coarse) {
+    .reproductor-card > p.small { display: none; }
+}
